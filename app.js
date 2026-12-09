@@ -163,7 +163,7 @@ async function loadAll(){
   S.photos={}; rows.forEach(r=>{ (S.photos[r.job_id]=S.photos[r.job_id]||[]).push({id:r.id,path:r.path,url:S.urlCache[r.path],by:r.uploaded_by,at:r.created_at}); });
 }
 let reloadT=null;
-function scheduleReload(){ clearTimeout(reloadT); reloadT=setTimeout(async()=>{ await loadAll(); renderAll(); },400); }
+function scheduleReload(){ clearTimeout(reloadT); reloadT=setTimeout(async()=>{ await loadAll(); renderAll(); refreshBell(); },400); }
 const OWNER_TABS = ["admin","clients","accounts","quotes"];
 const LABELS = {home:"Home",jobs:"Calendar",up:"Jobs",maint:"Maintenance",notes:"Notes",avail:"My availability",team:"Team availability",clients:"Clients & leads",accounts:"Accounts",quotes:"Quotes",admin:"People & access",siri:"Siri"};
 
