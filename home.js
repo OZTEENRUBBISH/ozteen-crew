@@ -23,7 +23,7 @@ function render(){
   const upcomingMine=S.jobs.filter(j=>mine(j) && !j.done && !(j.kind==="quote"&&j.quoteSent) && endOf(j)>=tk)
     .sort((a,b)=>(a.date+(a.time||"99")).localeCompare(b.date+(b.time||"99")));
   const next=upcomingMine.find(j=>j.date>tk || !j.time || (j.endTime||j.time)>=nowHM()) || upcomingMine[0] || null;
-  const overdue=S.jobs.filter(j=>mine(j) && endOf(j)<tk && endOf(j)>=key(addDays(today(),-60)) && ((j.kind==="job"&&!j.done)||(j.kind==="quote"&&!j.quoteSent)));
+  const overdue=S.jobs.filter(j=>mine(j) && endOf(j)<tk && endOf(j)>=key(addDays(today(),-60)) && !j.reminderOff && ((j.kind==="job"&&!j.done)||(j.kind==="quote"&&!j.quoteSent)));
   const maintWeek=window.MAINT?MAINT.weekVisits():[];
   const maintToday=window.MAINT?MAINT.todayVisits():[];
 

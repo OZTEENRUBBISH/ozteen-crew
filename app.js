@@ -134,7 +134,7 @@ function toJob(r){
     time:(r.start_time||"").slice(0,5), endTime:(r.end_time||"").slice(0,5),
     address:r.address||"", suburb:r.suburb||"", notes:r.notes||"", crew:r.crew||[], createdBy:r.created_by, done:r.status==="done", completedAt:r.completed_at||null, completedBy:r.completed_by||null,
     client:r.client_name||"", price:(r.price===null||r.price===undefined||r.price==="")?null:Number(r.price),
-    kind:r.kind==="quote"?"quote":"job", quoteSent:!!r.quote_sent, quoteSentAt:r.quote_sent_at||null};
+    kind:r.kind==="quote"?"quote":"job", quoteSent:!!r.quote_sent, quoteSentAt:r.quote_sent_at||null, reminderOff:!!r.reminder_off};
 }
 const fmtPrice = n => (n===null||n===undefined||isNaN(n)) ? "" : Number(n).toLocaleString("en-AU",{style:"currency",currency:"AUD",minimumFractionDigits:Number(n)%1?2:0,maximumFractionDigits:2});
 async function loadAll(){
@@ -278,18 +278,72 @@ async function refreshBell(){
   const c=$("#bellCount"); c.textContent=S.reminders.length; c.hidden=!S.reminders.length;
   if(window.HOME) HOME.render();
 }
+function setBellCount(){ const c=$("#bellCount"); c.textContent=S.reminders.length; c.hidden=!S.reminders.length; }
+/* Clear (or restore) reminders for these job ids. Saved to the database, so it's gone on every device and no phone notification is sent. */
+async function setRemindersOff(ids, off){
+  ids.forEach(id=>{ const j=S.jobs.find(x=>x.id===id); if(j) j.reminderOff=off; });
+  const res=await Promise.all(ids.map(id=>sb.rpc("dismiss_reminder",{p_job:id,p_off:off})));
+  const bad=res.find(r=>r.error);
+  if(bad){ toast("Couldn't save: "+bad.error.message); }
+  await refreshBell();
+}
+function undoToast(msg, onUndo){
+  const t=$("#toast");
+  t.replaceChildren(el("span",{text:msg}), el("button",{type:"button",class:"toastundo",text:"Undo",onclick:()=>{ t.hidden=true; if($("#sheetHost .remlist")) closeSheet(); onUndo(); }}));
+  t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>t.hidden=true,5000);
+}
+function clearReminders(list){
+  const ids=[...new Set(list.map(r=>r.job_id))];
+  S.reminders=S.reminders.filter(r=>!ids.includes(r.job_id)); setBellCount();
+  ids.forEach(id=>{ const j=S.jobs.find(x=>x.id===id); if(j) j.reminderOff=true; });
+  if(window.HOME) HOME.render();
+  setRemindersOff(ids,true);
+  undoToast(ids.length===1?"Reminder cleared":ids.length+" reminders cleared", ()=>setRemindersOff(ids,false));
+}
+/* Swipe left (or drag with a mouse) to clear. The × does the same. */
+function swipeRow(r, row){
+  const wrap=el("div",{class:"remswipe"}, el("div",{class:"rembg",text:"Clear"}), row);
+  let x0=null, y0=0, dx=0, dragging=false;
+  const reset=()=>{ row.style.transition="transform .18s ease"; row.style.transform=""; wrap.classList.remove("armed"); };
+  const gone=()=>{
+    row.style.transition="transform .2s ease"; row.style.transform="translateX(-110%)";
+    setTimeout(()=>{ wrap.style.height=wrap.offsetHeight+"px"; requestAnimationFrame(()=>{ wrap.classList.add("collapse"); wrap.style.height="0px"; }); },180);
+    setTimeout(()=>{ wrap.remove(); const host=$("#sheetHost .sheet"); if(host && !host.querySelector(".remswipe")) host.querySelector(".remlist")?.replaceChildren(caughtUp()); host?.querySelector(".remclear")?.toggleAttribute("hidden", !host.querySelector(".remswipe")); },420);
+    clearReminders([r]);
+  };
+  row.addEventListener("pointerdown",e=>{ if(e.button>0) return; x0=e.clientX; y0=e.clientY; dx=0; dragging=false; row.style.transition="none"; });
+  row.addEventListener("pointermove",e=>{
+    if(x0===null) return;
+    const mx=e.clientX-x0, my=e.clientY-y0;
+    if(!dragging){ if(Math.abs(mx)>10 && Math.abs(mx)>Math.abs(my)){ dragging=true; try{ row.setPointerCapture(e.pointerId); }catch(_){} } else if(Math.abs(my)>10){ x0=null; return; } else return; }
+    dx=Math.min(0,mx); row.style.transform="translateX("+dx+"px)"; wrap.classList.toggle("armed", dx < -row.offsetWidth*0.35);
+  });
+  const end=()=>{ if(x0===null) return; x0=null; if(dragging && dx < -row.offsetWidth*0.35) gone(); else reset(); };
+  row.addEventListener("pointerup",end); row.addEventListener("pointercancel",()=>{ x0=null; reset(); });
+  row.addEventListener("click",e=>{ if(dragging){ e.stopPropagation(); e.preventDefault(); dragging=false; } },true);
+  row.querySelector(".remx").addEventListener("click",gone);
+  return wrap;
+}
+const caughtUp=()=>el("p",{class:"muted",style:"margin:4px 8px 10px",text:"All caught up. Quote visits and jobs from yesterday or earlier that aren't ticked off show here."});
 $("#bellBtn").addEventListener("click",()=>{
-  const items = S.reminders.length ? S.reminders.map(r=>{
+  const rows = S.reminders.map(r=>{
     const j=S.jobs.find(x=>x.id===r.job_id);
-    return el("div",{class:"remrow"},
-      el("div",{class:"remtxt"}, el("b",{text:r.title}), el("small",{text:r.body})),
+    const row=el("div",{class:"remrow"},
+      el("div",{class:"remhead"},
+        el("div",{class:"remtxt"}, el("b",{text:r.title}), el("small",{text:r.body})),
+        el("button",{type:"button",class:"remx","aria-label":"Clear this reminder",title:"Clear"}, svgIcon('<path d="M18 6 6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',16))),
       j?el("div",{class:"remacts"},
         r.kind==="quote_not_sent"
           ? el("button",{type:"button",class:"btn small",text:"Quote sent",onclick:async()=>{ await markQuoteSent(j,true); closeSheet(); }})
           : el("button",{type:"button",class:"btn small",text:"Complete",onclick:()=>{ closeSheet(); S.completing=j.id; openDetails(j.id); }}),
         el("button",{type:"button",class:"btn ghost small",text:"Open",onclick:()=>{ closeSheet(); openDetails(j.id); }})):null);
-  }) : [el("p",{class:"muted",style:"margin:4px 8px 10px",text:"All caught up. Quote visits and jobs from yesterday or earlier that aren't ticked off show here."})];
-  openSheet("Reminders", items);
+    return swipeRow(r,row);
+  });
+  const clearAll=el("button",{type:"button",class:"linkbtn2 remclear",text:"Clear all",hidden:!rows.length,onclick:()=>{ clearReminders(S.reminders.slice()); closeSheet(); }});
+  openSheet("Reminders", [
+    rows.length?el("p",{class:"remhint",text:"Swipe left to clear one."}):null,
+    el("div",{class:"remlist"}, rows.length?rows:caughtUp()),
+    clearAll]);
 });
 async function markQuoteSent(j, sent){
   const {data,error}=await sb.rpc("mark_quote_sent",{p_job:j.id,p_sent:sent});
