@@ -18,7 +18,7 @@ const longDate = k => k ? parse(k).toLocaleDateString("en-AU",{day:"numeric",mon
 const shortDate = k => k ? parse(k).toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"}) : "";
 const lc = s => String(s||"").toLowerCase();
 const field = (labelText, input, extra) => el("label",{for:input.id, class:extra||""}, labelText, input);
-const SERVICE_OPTS = [["","—"],["Rubbish","Rubbish removal"],["Gardens","Gardens & landscaping"],["Pressure","Pressure washing"],["Multiple","More than one"]];
+const SERVICE_OPTS = [["","—"],["Rubbish","Rubbish removal"],["Gardens","Gardens & landscaping"],["Pressure","Pressure washing"],["Stump","Stump grinding"],["Multiple","More than one"]];
 const SOURCES = ["","Google","Website form","Airtasker","Facebook","Instagram","Referral","Repeat customer","Flyer / letterbox","Other"];
 const STAGES = {new:"New",contacted:"Contacted",quoted:"Quoted",won:"Won",lost:"Lost"};
 const sel = (id, opts, value, attrs={}) => el("select",{id,...attrs}, opts.map(o=>{ const [v,t]=Array.isArray(o)?o:[o,o||"—"]; return el("option",{value:v,selected:String(value??"")===String(v)},t); }));
@@ -178,7 +178,7 @@ const fyLabel = off => { const s=addMonths(fyStart(today()),off*12); return "FY 
 function sumRows(rows){
   return rows.reduce((t,r)=>{ t.rev+=num(r.quote); t.tip+=num(r.tip_fees); t.oth+=num(r.other_costs); t.profit+=num(r.quote)-num(r.tip_fees)-num(r.other_costs); if(r.cash) t.cash+=num(r.quote); t.n++; return t; },{rev:0,tip:0,oth:0,profit:0,cash:0,n:0});
 }
-const ACCT_SVC = {Rubbish:"Rubbish removal",Gardens:"Gardens & landscaping",Pressure:"Pressure washing",Other:"Other"};
+const ACCT_SVC = {Rubbish:"Rubbish removal",Gardens:"Gardens & landscaping",Pressure:"Pressure washing",Stump:"Stump grinding",Other:"Other"};
 const svcPill = v => el("span",{class:"svcpill sp-"+(ACCT_SVC[v]?v:"Other"),text:ACCT_SVC[v]||"Other"});
 const svcFilter = () => ($("#acctService")&&$("#acctService").value)||"all";
 function renderTiles(){
@@ -215,7 +215,7 @@ function renderEntryForm(){
       field("Job number", inp("e-no",r.job_no,{type:"number",min:"1",step:"1",placeholder:String(nextJobNo())})),
       field("Date", inp("e-date",r.job_date,{type:"date",required:true})),
       field("Client", inp("e-client",r.client_name,{list:"clientNames",autocomplete:"off",placeholder:"Name"})),
-      field("Service", sel("e-service",[["Rubbish","Rubbish removal"],["Gardens","Gardens & landscaping"],["Pressure","Pressure washing"],["Other","Other"]],r.service))),
+      field("Service", sel("e-service",[["Rubbish","Rubbish removal"],["Gardens","Gardens & landscaping"],["Pressure","Pressure washing"],["Stump","Stump grinding"],["Other","Other"]],r.service))),
     field("Job", inp("e-desc",r.description,{placeholder:"e.g. Garage clear-out, Dee Why (All in One Trip)",autocomplete:"off"})),
     el("div",{class:"grid4 money"},
       field("Quote ($)", moneyIn("e-quote",r.quote)),
@@ -328,16 +328,27 @@ $("#exportCsv").addEventListener("click",()=>{
 /* =====================================================================
    QUOTES
    ===================================================================== */
-// Quotes are only for OzTeen Gardens and Landscaping.
-const BRAND = {titleLines:["Gardens and","Landscaping Quote"], line:"Gardens and Landscaping", site:"www.ozteengardens.com"};
-const DEFAULT_FROM = {address:"Sydney & Northern Beaches, NSW", phone:"0438 619 660", email:"ozteengardens@gmail.com", abn:"91 841 260 305"};
-// Swap out details from older versions (old ABN, blank or placeholder email).
-function fixFrom(fd){
-  const f={...DEFAULT_FROM,...(fd||{})};
-  if(!f.abn || f.abn.replace(/\s/g,"")==="86866322827") f.abn=DEFAULT_FROM.abn;
-  if(!f.email || f.email==="hello@ozteen.com") f.email=DEFAULT_FROM.email;
+// One quote builder for every OzTeen service. Each service has its own heading, ABN and website;
+// everything is editable per quote, and any contact line can be hidden with the bin button.
+const BRANDS = {
+  Rubbish:  {title1:"Rubbish Removal", title2:"Quote",             line:"Rubbish Removals",        site:"www.ozteenrubbish.com",      email:"",                        abn:"86 866 322 827", foot:"ozteenrubbish.com"},
+  Gardens:  {title1:"Gardens and",     title2:"Landscaping Quote", line:"Gardens and Landscaping", site:"www.ozteengardens.com",      email:"ozteengardens@gmail.com", abn:"91 841 260 305", foot:"ozteenrubbish.com"},
+  Pressure: {title1:"Pressure Washing",title2:"Quote",             line:"Pressure Washing",        site:"www.ozteenpressurewash.com", email:"",                        abn:"",               foot:"ozteenpressurewash.com"},
+  Stump:    {title1:"Stump Grinding",  title2:"Quote",             line:"Stump Grinding",          site:"www.ozteen.com",             email:"",                        abn:"",               foot:"ozteen.com"},
+};
+const BRAND_KEYS = ["title1","title2","line","site","email","abn","foot"];
+const DEFAULT_FROM = {address:"Sydney & Northern Beaches, NSW", phone:"0438 619 660"};
+function fixFrom(fd, business){
+  const b=BRANDS[business]||BRANDS.Gardens, f={...DEFAULT_FROM,...(fd||{})};
+  BRAND_KEYS.forEach(k=>{ if(f[k]===undefined) f[k]=b[k]; });
+  if(business==="Gardens" && String(f.abn||"").replace(/\s/g,"")==="86866322827") f.abn=b.abn;   // quotes saved before the Gardens ABN
+  if(business==="Gardens" && (!f.email || f.email==="hello@ozteen.com")) f.email=b.email;
   return f;
 }
+// lines that can be hidden on the quote
+const HIDEABLE = {from_address:"Your address", from_phone:"Your phone", from_email:"Your email", from_site:"Website", from_abn:"ABN",
+                  client_address:"Customer address", job_address:"Job address", client_phone:"Customer phone", client_email:"Customer email"};
+const isHidden = (q,k) => !!(q.hidden&&q.hidden[k]);
 const DEFAULT_NOTES = "Final price confirmed on-site before work starts.\nNo booking fee.\nPayment due on completion by cash or bank transfer.";
 const qNo = n => n ? "Q-"+n : "Q-"+(B.quotes.reduce((m,q)=>Math.max(m,q.quote_no||1000),1000)+1);
 const STATUS = {draft:"Draft",sent:"Sent",accepted:"Accepted",declined:"Declined"};
@@ -346,24 +357,24 @@ function blankQuote(prefill={}){
   const last=B.quotes[0];
   const d=key(today());
   return {
-    id:null, quote_no:null, status:"draft", business:"Gardens", quote_date:d, valid_until:null,
+    id:null, quote_no:null, status:"draft", business:prefill.business||"Gardens", quote_date:d, valid_until:null, hidden:{},
     client_id:null, client_name:"", client_phone:"", client_email:"", client_address:"", job_address:"",
     items:[{desc:"",qty:1,unit:"",price:""}], gst_mode:"none",
     scope:"", comments:"", notes:last?last.notes:DEFAULT_NOTES,
-    from_details:fixFrom(last?last.from_details:{}), ...prefill,
+    from_details:fixFrom(last?{address:(last.from_details||{}).address, phone:(last.from_details||{}).phone}:{}, prefill.business||"Gardens"), ...prefill,
   };
 }
 function qTotals(q){
   const sub=round2(q.items.reduce((s,i)=>s+num(i.qty)*num(i.price),0));
-  return {sub,gst:0,total:sub};   // no tax on OzTeen Gardens quotes
+  return {sub,gst:0,total:sub};   // no tax line on OzTeen quotes
 }
-function openQuote(q){ B.q=JSON.parse(JSON.stringify(q)); B.q.business="Gardens"; if(!Array.isArray(B.q.items)||!B.q.items.length) B.q.items=[{desc:"",qty:1,unit:"",price:""}]; B.q.from_details=fixFrom(B.q.from_details); B.qDirty=false; renderQuoteForm(); renderPaper(); renderQuoteBar(); setQStatus(); }
+function openQuote(q){ B.q=JSON.parse(JSON.stringify(q)); if(!BRANDS[B.q.business]) B.q.business="Gardens"; B.q.hidden=B.q.hidden||{}; if(!Array.isArray(B.q.items)||!B.q.items.length) B.q.items=[{desc:"",qty:1,unit:"",price:""}]; B.q.from_details=fixFrom(B.q.from_details, B.q.business); B.qDirty=false; renderQuoteForm(); renderPaper(); renderQuoteBar(); setQStatus(); }
 function setQStatus(){ $("#qStatus").textContent = B.qDirty ? "Unsaved changes" : (B.q&&B.q.id ? "Saved · "+STATUS[B.q.status] : "New quote, not saved yet"); }
 function guardDirty(){ return !B.qDirty || confirm("You have unsaved changes to this quote. Discard them?"); }
 function newQuoteFor(c){
   if(!guardDirty()) return;
   openQuote(blankQuote({client_id:c.id, client_name:c.name, client_phone:c.phone||"", client_email:c.email||"",
-    client_address:[c.address,c.suburb].filter(Boolean).join(", ")}));
+    client_address:[c.address,c.suburb].filter(Boolean).join(", "), business:BRANDS[c.service]?c.service:"Gardens"}));
   show("quotes"); window.scrollTo({top:0});
 }
 function refreshOpenQuote(){
@@ -385,10 +396,12 @@ $("#newQuoteBtn").addEventListener("click",()=>{ if(guardDirty()) openQuote(blan
 
 function readQuoteForm(){
   const q=B.q, v=id=>{ const n=$("#"+id); return n?n.value:""; };
-  q.business="Gardens"; q.status=v("q-status"); q.quote_date=v("q-date"); q.valid_until=null;
+  q.business=v("q-business")||q.business; q.status=v("q-status"); q.quote_date=v("q-date"); q.valid_until=null;
+  const qn=v("q-no").replace(/[^0-9]/g,""); q.quote_no_input=qn?parseInt(qn,10):null;
   q.client_name=v("q-cname"); q.client_phone=v("q-cphone"); q.client_email=v("q-cemail"); q.client_address=v("q-caddr"); q.job_address=v("q-jaddr");
   q.scope=v("q-scope"); q.comments=v("q-comments"); q.notes=v("q-notes"); q.gst_mode="none";
-  q.from_details={address:v("q-faddr"),phone:v("q-fphone"),email:v("q-femail"),abn:v("q-fabn")};
+  q.from_details={address:v("q-faddr"),phone:v("q-fphone"),email:v("q-femail"),abn:v("q-fabn"),site:v("q-fsite"),
+    title1:v("q-t1"),title2:v("q-t2"),line:v("q-line"),foot:v("q-foot")};
   q.items=$$("#qitems .qitem").map(r=>({desc:r.querySelector(".i-desc").value, qty:r.querySelector(".i-qty").value, unit:r.querySelector(".i-unit").value, price:r.querySelector(".i-price").value}));
 }
 let paperT=null;
@@ -408,6 +421,19 @@ function itemRow(it){
     el("button",{type:"button",class:"i-del","aria-label":"Remove line",text:"×",onclick:()=>{ row.remove(); if(!$$("#qitems .qitem").length) $("#qitems").append(itemRow({desc:"",qty:1,unit:"",price:""})); onQuoteInput(); }}));
   return row;
 }
+// a field with a small bin button: hides that line on the quote (the text is kept, so you can bring it back)
+function rmField(hideKey, labelText, input){
+  const hidden=isHidden(B.q,hideKey);
+  input.disabled=hidden;
+  return el("div",{class:"rmfield"+(hidden?" is-hidden":"")},
+    el("label",{for:input.id}, el("span",{class:"rmlab"}, labelText, hidden?el("em",{text:"Hidden on quote"}):null), input),
+    el("button",{type:"button",class:"rmbtn"+(hidden?" restore":""),"aria-label":(hidden?"Show ":"Remove ")+labelText.toLowerCase()+(hidden?" on the quote":" from the quote"),
+      title:hidden?"Show on quote":"Remove from quote",onclick:()=>toggleHide(hideKey)}, hidden?"Show":svgIcon(ICON_BIN,16)));
+}
+function toggleHide(k){
+  readQuoteForm(); B.q.hidden={...(B.q.hidden||{})}; if(B.q.hidden[k]) delete B.q.hidden[k]; else B.q.hidden[k]=true;
+  B.qDirty=true; setQStatus(); renderQuoteForm(); renderPaper();
+}
 function renderQuoteForm(){
   const q=B.q, f=$("#qform"); f.replaceChildren();
   const pickClient=sel("q-pickclient",[["","Fill from a client or lead…"],...B.clients.map(c=>[c.id,c.name+(c.kind==="lead"?" (lead)":"")+(c.suburb?" · "+c.suburb:"")])],"",{"aria-label":"Fill from a client or lead"});
@@ -417,21 +443,30 @@ function renderQuoteForm(){
     B.q.client_id=c.id; e.target.value=""; onQuoteInput();
   });
   const items=el("div",{id:"qitems"}, q.items.map(itemRow));
+  const nextNo=B.quotes.reduce((m,x)=>Math.max(m,x.quote_no||1000),1000)+1;
+  const svcSel=sel("q-business",Object.keys(BRANDS).map(k=>[k,"OzTeen "+BRANDS[k].line]),q.business);
+  svcSel.addEventListener("change",()=>{     // switching service resets the heading, website, email and ABN to that business
+    const b=BRANDS[svcSel.value]; [["q-t1","title1"],["q-t2","title2"],["q-line","line"],["q-fsite","site"],["q-femail","email"],["q-fabn","abn"],["q-foot","foot"]].forEach(([id,k])=>{ const n=$("#"+id); if(n) n.value=b[k]; });
+  });
   f.append(
-    el("div",{class:"qsec"}, el("h3",{text:"OzTeen Gardens and Landscaping quote"}),
+    el("div",{class:"qsec"}, el("h3",{text:"Quote"}),
       el("div",{class:"grid2"},
+        field("Service", svcSel),
         field("Status", sel("q-status",Object.entries(STATUS),q.status)),
-        el("label",{}, "Quote number", el("input",{value:qNo(q.quote_no)+(q.quote_no?"":" (on save)"),readonly:true,tabindex:"-1",class:"ro"})),
-        field("Quote date", inp("q-date",q.quote_date,{type:"date"})))),
-    el("div",{class:"qsec"}, el("h3",{text:"Customer"}), pickClient,
+        el("label",{for:"q-no"}, "Quote number", el("div",{class:"prefixed"}, el("span",{text:"Q-","aria-hidden":"true"}),
+          el("input",{id:"q-no",inputmode:"numeric",value:q.quote_no?String(q.quote_no):"",placeholder:String(nextNo)+" (next)"}))),
+        field("Quote date", inp("q-date",q.quote_date,{type:"date"}))),
       el("div",{class:"grid2"},
-        field("Customer name", inp("q-cname",q.client_name,{autocomplete:"off"})),
-        field("Phone", inp("q-cphone",q.client_phone,{type:"tel",autocomplete:"off"})),
-        field("Email", inp("q-cemail",q.client_email,{type:"email",autocomplete:"off"})),
-        field("Address", inp("q-caddr",q.client_address,{autocomplete:"off"})))),
+        field("Title, line 1", inp("q-t1",q.from_details.title1)),
+        field("Title, line 2", inp("q-t2",q.from_details.title2)))),
+    el("div",{class:"qsec"}, el("h3",{text:"Customer"}), pickClient,
+      field("Customer name", inp("q-cname",q.client_name,{autocomplete:"off"})),
+      rmField("client_address","Address", inp("q-caddr",q.client_address,{autocomplete:"off"})),
+      rmField("client_phone","Phone", inp("q-cphone",q.client_phone,{type:"tel",autocomplete:"off"})),
+      rmField("client_email","Email", inp("q-cemail",q.client_email,{type:"email",autocomplete:"off"}))),
     el("div",{class:"qsec"}, el("h3",{text:"Job description"}),
       el("textarea",{id:"q-scope",rows:"3","aria-label":"Job description",placeholder:"e.g. Front yard tidy-up at 12 Pittwater Rd, Dee Why: hedge trimming, weeding, new mulch to garden beds, and removal of all green waste."},q.scope||""),
-      field("Job address (if different)", inp("q-jaddr",q.job_address,{autocomplete:"off"}))),
+      rmField("job_address","Job address (if different)", inp("q-jaddr",q.job_address,{autocomplete:"off"}))),
     el("div",{class:"qsec"}, el("h3",{text:"Bill of material / service"}),
       el("div",{class:"qitemhead","aria-hidden":"true"}, el("span",{text:"Item"}),el("span",{text:"Qty"}),el("span",{text:"Unit"}),el("span",{text:"Unit cost"}),el("span",{text:"Amount"}),el("span")),
       items,
@@ -443,12 +478,14 @@ function renderQuoteForm(){
       el("div",{class:"grid2"},
         field("Comments", el("textarea",{id:"q-comments",rows:"4",placeholder:"e.g. Includes all plants, mulch and green waste removal."},q.comments||"")),
         field("Notes", el("textarea",{id:"q-notes",rows:"4"},q.notes||"")))),
-    el("details",{class:"qsec"}, el("summary",{text:"Your business details (shown in the header)"}),
-      el("div",{class:"grid2"},
-        field("Address / service area", inp("q-faddr",q.from_details.address)),
-        field("Phone", inp("q-fphone",q.from_details.phone)),
-        field("Email", inp("q-femail",q.from_details.email,{type:"email",placeholder:"ozteengardens@gmail.com"})),
-        field("ABN", inp("q-fabn",q.from_details.abn)))));
+    el("details",{class:"qsec",open:true}, el("summary",{text:"Your business details (green header)"}),
+      field("Business name line", inp("q-line",q.from_details.line)),
+      rmField("from_address","Address / service area", inp("q-faddr",q.from_details.address)),
+      rmField("from_phone","Phone", inp("q-fphone",q.from_details.phone,{type:"tel"})),
+      rmField("from_email","Email", inp("q-femail",q.from_details.email,{type:"email",placeholder:"e.g. ozteengardens@gmail.com"})),
+      rmField("from_site","Website", inp("q-fsite",q.from_details.site)),
+      rmField("from_abn","ABN", inp("q-fabn",q.from_details.abn,{placeholder:"Add the ABN for this business"})),
+      field("Website in the contact line at the bottom", inp("q-foot",q.from_details.foot))));
   f.oninput=onQuoteInput; f.onchange=onQuoteInput;
   f.onsubmit=e=>{ e.preventDefault(); saveQuote(); };
 }
@@ -459,10 +496,11 @@ function bullets(text){
   return lines.length ? el("ul",{}, lines.map(l=>el("li",{text:l}))) : el("p",{class:"qp-empty",text:" "});
 }
 function buildPaper(q){
-  const b=BRAND, fd=q.from_details||{}, t=qTotals(q);
+  const fd=q.from_details||{}, t=qTotals(q), H=k=>isHidden(q,k);
+  const rm=k=>el("button",{type:"button",class:"qp-rm","aria-label":"Remove "+HIDEABLE[k].toLowerCase()+" from the quote",title:"Remove from quote",onclick:()=>toggleHide(k)},svgIcon(ICON_BIN,14));
   const items=q.items.filter(i=>i.desc||num(i.price));
   const qtyText=i=>{ const n=num(i.qty); const s=(Math.round(n*100)/100).toString(); return i.unit? s+" "+i.unit : s; };
-  const titleLines=b.titleLines;
+  const titleLines=[fd.title1||"", fd.title2||""];
   return el("div",{class:"qp"},
     el("header",{class:"qp-head"},
       el("div",{class:"qp-hl"},
@@ -472,20 +510,23 @@ function buildPaper(q){
           el("dt",{text:"Quote Date"}), el("dd",{text:longDate(q.quote_date)}),
           )),
       el("div",{class:"qp-hr"},
-        el("div",{class:"qp-brand"}, el("b",{text:"OZTEEN "}), el("i",{text:b.line.toUpperCase()})),
+        el("div",{class:"qp-brand"}, el("b",{text:"OZTEEN "}), el("i",{text:String(fd.line||"").toUpperCase()})),
         el("div",{class:"qp-from"},
-          fd.address?el("div",{text:fd.address}):null, fd.phone?el("div",{text:fd.phone}):null,
-          fd.email?el("div",{text:fd.email}):null, el("div",{text:b.site}), fd.abn?el("div",{text:"ABN "+fd.abn}):null))),
+          fd.address&&!H("from_address")?el("div",{class:"qp-line"},fd.address,rm("from_address")):null,
+          fd.phone&&!H("from_phone")?el("div",{class:"qp-line"},fd.phone,rm("from_phone")):null,
+          fd.email&&!H("from_email")?el("div",{class:"qp-line"},fd.email,rm("from_email")):null,
+          fd.site&&!H("from_site")?el("div",{class:"qp-line"},fd.site,rm("from_site")):null,
+          fd.abn&&!H("from_abn")?el("div",{class:"qp-line"},"ABN "+fd.abn,rm("from_abn")):null))),
     el("div",{class:"qp-rule"}),
     el("div",{class:"qp-row"},
       el("table",{class:"qp-cust"},
         el("thead",{},el("tr",{},el("th",{text:"CUSTOMER INFORMATION:"}),el("th"))),
         el("tbody",{},
           el("tr",{},el("td",{text:"Customer Name:"}),el("td",{class:"b",text:q.client_name})),
-          el("tr",{},el("td",{text:"Address:"}),el("td",{class:"b",text:q.client_address})),
-          q.job_address?el("tr",{},el("td",{text:"Job Address:"}),el("td",{class:"b",text:q.job_address})):null,
-          el("tr",{},el("td",{text:"Phone:"}),el("td",{class:"b",text:q.client_phone})),
-          el("tr",{},el("td",{text:"Email:"}),el("td",{class:"b",text:q.client_email})))),
+          H("client_address")?null:el("tr",{class:"qp-line"},el("td",{text:"Address:"}),el("td",{class:"b"},q.client_address,rm("client_address"))),
+          q.job_address&&!H("job_address")?el("tr",{class:"qp-line"},el("td",{text:"Job Address:"}),el("td",{class:"b"},q.job_address,rm("job_address"))):null,
+          H("client_phone")?null:el("tr",{class:"qp-line"},el("td",{text:"Phone:"}),el("td",{class:"b"},q.client_phone,rm("client_phone"))),
+          H("client_email")?null:el("tr",{class:"qp-line"},el("td",{text:"Email:"}),el("td",{class:"b"},q.client_email,rm("client_email"))))),
       el("div",{class:"qp-box qp-job"}, el("div",{class:"qp-bh",text:"JOB DESCRIPTION:"}), el("div",{class:"qp-bb",text:q.scope||" "}))),
     el("table",{class:"qp-items"},
       el("thead",{},
@@ -499,7 +540,8 @@ function buildPaper(q){
     el("div",{class:"qp-row qp-two"},
       el("div",{class:"qp-box"}, el("div",{class:"qp-bh",text:"COMMENTS:"}), el("div",{class:"qp-bb"},bullets(q.comments))),
       el("div",{class:"qp-box"}, el("div",{class:"qp-bh",text:"NOTES:"}), el("div",{class:"qp-bb"},bullets(q.notes)))),
-    el("p",{class:"qp-foot"}, el("b",{text:"*"}), "For any inquiries or to accept this quote, please contact us at "+(fd.phone||"0438 619 660")+(fd.email?", "+fd.email:"")+" or ozteenrubbish.com."),
+    el("p",{class:"qp-foot"}, el("b",{text:"*"}), "For any inquiries or to accept this quote, please contact us at "+
+      [!H("from_phone")?fd.phone:null, !H("from_email")?fd.email:null].filter(Boolean).join(", ")+(fd.foot?" or "+fd.foot:"")+"."),
     el("div",{class:"qp-rule end"}));
 }
 function renderPaper(){ if(!B.q) return; $("#qpaper").replaceChildren(buildPaper(B.q)); fitPaper(); }
@@ -516,7 +558,8 @@ async function saveQuote(){
   const q=B.q, t=qTotals(q);
   const items=q.items.filter(i=>i.desc||num(i.price)).map(i=>({desc:i.desc.trim(),qty:num(i.qty),unit:(i.unit||"").trim(),price:round2(num(i.price))}));
   const match=q.client_id?null:B.clients.find(c=>lc(c.name)===lc(q.client_name));
-  const row={status:q.status,business:q.business,quote_date:q.quote_date,valid_until:null,
+  const row={status:q.status,business:q.business,quote_date:q.quote_date,valid_until:null,hidden:q.hidden||{},
+    ...(q.quote_no_input?{quote_no:q.quote_no_input}:{}),
     client_id:q.client_id||(match?match.id:null),client_name:q.client_name.trim(),client_phone:q.client_phone.trim(),client_email:q.client_email.trim(),
     client_address:q.client_address.trim(),job_address:q.job_address.trim(),items,gst_mode:q.gst_mode,scope:q.scope.trim(),
     comments:q.comments.trim(),notes:q.notes.trim(),from_details:q.from_details,total:t.total,updated_at:new Date().toISOString()};
@@ -524,7 +567,7 @@ async function saveQuote(){
   const res = q.id ? await sb.from("quotes").update(row).eq("id",q.id).select().single()
                    : await sb.from("quotes").insert({...row,created_by:S.uid}).select().single();
   busy(btn,false,"Save quote");
-  if(res.error){ toast("Couldn't save: "+res.error.message); return false; }
+  if(res.error){ toast(/duplicate|unique/i.test(res.error.message)?"Quote number Q-"+q.quote_no_input+" is already used. Pick another or leave it blank for the next one.":"Couldn't save: "+res.error.message); return false; }
   // a lead that gets quoted moves to the "Quoted" stage
   const cid=res.data.client_id, lead=B.clients.find(c=>c.id===cid&&c.kind==="lead"&&["new","contacted"].includes(c.stage));
   if(lead) await sb.from("clients").update({stage:"quoted"}).eq("id",lead.id);
@@ -552,10 +595,10 @@ $("#qMore").addEventListener("click",e=>{
   if(!open) return;
   const q=B.q; readQuoteForm();
   m.replaceChildren(
-    el("button",{type:"button",class:"btn ghost small",text:"Duplicate as new quote",onclick:()=>{ m.hidden=true; const c=JSON.parse(JSON.stringify(q)); Object.assign(c,{id:null,quote_no:null,status:"draft",quote_date:key(today()),valid_until:null}); openQuote(c); B.qDirty=true; setQStatus(); }}),
+    el("button",{type:"button",class:"btn ghost small",text:"Duplicate as new quote",onclick:()=>{ m.hidden=true; const c=JSON.parse(JSON.stringify(q)); Object.assign(c,{id:null,quote_no:null,quote_no_input:null,status:"draft",quote_date:key(today()),valid_until:null}); openQuote(c); B.qDirty=true; setQStatus(); }}),
     el("button",{type:"button",class:"btn ghost small",text:"Add to accounts",onclick:()=>{ m.hidden=true; const t=qTotals(q);
       B.entryEdit="new"; B.entryPrefill={client_name:q.client_name,description:(q.scope||q.items.map(i=>i.desc).filter(Boolean).join(", ")).split("\n")[0].slice(0,140),
-        service:"Gardens",quote:t.total,job_date:key(today()),notes:"From quote "+qNo(q.quote_no)};
+        service:q.business,quote:t.total,job_date:key(today()),notes:"From quote "+qNo(q.quote_no)};
       show("accounts"); renderAccounts(); scrollTo0("#entryForm"); }}),
     q.id?el("button",{type:"button",class:"btn danger small",text:"Delete quote",onclick:ev=>confirmTwice(ev.target,async()=>{
       const {error}=await sb.from("quotes").delete().eq("id",q.id);
@@ -581,6 +624,31 @@ window.BIZ = {
   render(){ renderClients(); renderAccounts(); renderQuoteBar(); },
   onShow(v){ if(v==="quotes") requestAnimationFrame(fitPaper); if(v!=="quotes") $("#qMoreMenu").hidden=true; },
   clientNames(){ return B.clients.map(c=>c.name); },
+  newQuote(){ if(guardDirty()){ openQuote(blankQuote()); window.scrollTo({top:0}); } },
+  newLead(){ B.clientEdit="new-lead"; B.clientPrefill=null; B.clientKind="lead"; renderClients(); scrollTo0("#clientForm"); },
+  quoteFromVisit(j){
+    if(!guardDirty()) return;
+    const c=B.clients.find(x=>lc(x.name)===lc(j.client));
+    openQuote(blankQuote({client_id:c?c.id:null, client_name:j.client||"", client_phone:c?c.phone||"":"", client_email:c?c.email||"":"",
+      client_address:[j.address,j.suburb].filter(Boolean).join(", "), business:BRANDS[j.service]?j.service:"Gardens", scope:j.notes||"", job_id:j.id}));
+    show("quotes"); window.scrollTo({top:0});
+  },
+  monthStats(){
+    const t=today(), ms=key(new Date(t.getFullYear(),t.getMonth(),1));
+    const rows=B.accounts.filter(r=>r.job_date>=ms);
+    const profit=rows.reduce((s,r)=>s+num(r.quote)-num(r.tip_fees)-num(r.other_costs),0), revenue=rows.reduce((s,r)=>s+num(r.quote),0);
+    const weeks=[]; const m0=monday(t);
+    for(let w=5; w>=0; w--){ const a=key(addDays(m0,-7*w)), b=key(addDays(m0,-7*w+6));
+      weeks.push(B.accounts.filter(r=>r.job_date>=a&&r.job_date<=b).reduce((s,r)=>s+num(r.quote)-num(r.tip_fees)-num(r.other_costs),0)); }
+    return {profit:round2(profit), revenue:round2(revenue), jobs:rows.length, weeks:weeks.map(x=>Math.max(0,x))};
+  },
+  leadsDue(){
+    const tk=key(today());
+    return B.clients.filter(c=>c.kind==="lead" && ["new","contacted","quoted"].includes(c.stage))
+      .map(c=>({...c, overdue:!!c.follow_up && c.follow_up<=tk}))
+      .sort((a,b)=>(b.overdue-a.overdue)||(a.follow_up||"9999").localeCompare(b.follow_up||"9999"));
+  },
+  async reload(){ await loadBiz(); },
   fromCalendarJob(j){
     B.entryEdit="new";
     B.entryPrefill={job_date:endOf(j), description:j.title+(j.suburb?", "+j.suburb:""), service:j.service||"Rubbish", notes:j.address||"",

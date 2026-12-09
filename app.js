@@ -16,8 +16,8 @@ if (!CFG.SUPABASE_URL || CFG.SUPABASE_URL.includes("YOUR-PROJECT") || !CFG.SUPAB
 const PROJECT_URL = CFG.SUPABASE_URL.trim().replace(/\/(rest|auth)\/v1\/?$/,"").replace(/\/+$/,"");
 const sb = supabase.createClient(PROJECT_URL, CFG.SUPABASE_ANON_KEY.trim());
 
-const SERVICES = {Rubbish:"Rubbish removal", Gardens:"Gardens & landscaping", Pressure:"Pressure washing"};
-const SC = {Rubbish:"var(--rub)", Gardens:"var(--gar)", Pressure:"var(--pw)"};
+const SERVICES = {Rubbish:"Rubbish removal", Gardens:"Gardens & landscaping", Pressure:"Pressure washing", Stump:"Stump grinding"};
+const SC = {Rubbish:"var(--rub)", Gardens:"var(--gar)", Pressure:"var(--pw)", Stump:"var(--sg)"};
 const AV = {all:"All day", am:"AM", pm:"PM", off:"Off"};
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
@@ -49,6 +49,12 @@ function el(tag, attrs={}, ...kids){
   for(const c of kids.flat()) if(c!=null&&c!==false) e.append(c.nodeType?c:document.createTextNode(c));
   return e;
 }
+function svgIcon(inner, size){
+  const s=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  s.setAttribute("viewBox","0 0 24 24"); s.setAttribute("width",size||16); s.setAttribute("height",size||16); s.setAttribute("aria-hidden","true");
+  s.innerHTML=inner; return s;
+}
+const ICON_BIN='<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
 function toast(msg){ const t=$("#toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>t.hidden=true,3000); }
 function showErr(id,msg){ const e=$(id); e.textContent=msg||""; e.hidden=!msg; }
 function busy(btn,on,label){ btn.disabled=on; if(label) btn.textContent=label; }
@@ -126,8 +132,9 @@ async function handleSession(session){
 function toJob(r){
   return {id:r.id, title:r.title, service:r.service, date:r.start_date, endDate:r.end_date||"",
     time:(r.start_time||"").slice(0,5), endTime:(r.end_time||"").slice(0,5),
-    address:r.address||"", suburb:r.suburb||"", notes:r.notes||"", crew:r.crew||[], createdBy:r.created_by,
-    client:r.client_name||"", price:(r.price===null||r.price===undefined||r.price==="")?null:Number(r.price)};
+    address:r.address||"", suburb:r.suburb||"", notes:r.notes||"", crew:r.crew||[], createdBy:r.created_by, done:r.status==="done", completedAt:r.completed_at||null, completedBy:r.completed_by||null,
+    client:r.client_name||"", price:(r.price===null||r.price===undefined||r.price==="")?null:Number(r.price),
+    kind:r.kind==="quote"?"quote":"job", quoteSent:!!r.quote_sent, quoteSentAt:r.quote_sent_at||null};
 }
 const fmtPrice = n => (n===null||n===undefined||isNaN(n)) ? "" : Number(n).toLocaleString("en-AU",{style:"currency",currency:"AUD",minimumFractionDigits:Number(n)%1?2:0,maximumFractionDigits:2});
 async function loadAll(){
@@ -158,22 +165,35 @@ async function loadAll(){
 let reloadT=null;
 function scheduleReload(){ clearTimeout(reloadT); reloadT=setTimeout(async()=>{ await loadAll(); renderAll(); },400); }
 const OWNER_TABS = ["admin","clients","accounts","quotes"];
+const LABELS = {home:"Home",jobs:"Calendar",up:"Jobs",maint:"Maintenance",notes:"Notes",avail:"My availability",team:"Team availability",clients:"Clients & leads",accounts:"Accounts",quotes:"Quotes",admin:"People & access",siri:"Siri"};
 
 async function startApp(){
   if(S.started) return; S.started=true;
   $("#auth").hidden=true; $("#app").hidden=false;
-  $$("#tabs [data-owner]").forEach(b=>b.hidden = S.me.role!=="owner");
+  $$("[data-owner]").forEach(b=>b.hidden = S.me.role!=="owner");
+  $("#meBtn").textContent=initials(S.uid);
+  $("#bellBtn").hidden = S.me.role!=="owner";
   const t=today(); S.month=new Date(t.getFullYear(),t.getMonth(),1); S.sel=key(t); S.teamStart=monday(t);
-  try{ const v=localStorage.getItem("oz-tab"); if(v && $("#v-"+v) && (!OWNER_TABS.includes(v)||S.me.role==="owner")) show(v); }catch(e){}
+  let first="home";
+  try{ const v=localStorage.getItem("oz-tab"); if(v && $("#v-"+v) && (!OWNER_TABS.includes(v)||S.me.role==="owner")) first=v; }catch(e){}
+  show(first);
   await loadAll();
   if(S.me.role==="owner" && window.BIZ) await BIZ.start();
-  renderAll();
+  if(window.NOTES) await NOTES.start();
+  if(window.MAINT) await MAINT.start();
+  if(window.SIRI) SIRI.start();
+  if(window.PUSH) PUSH.start();
+  $("#meBtn").textContent=initials(S.uid);
+  renderAll(); refreshBell();
   sb.from("profiles").update({last_seen:new Date().toISOString()}).eq("id",S.uid).then(()=>{});
   sb.channel("crew-board")
     .on("postgres_changes",{event:"*",schema:"public",table:"jobs"},scheduleReload)
     .on("postgres_changes",{event:"*",schema:"public",table:"availability"},scheduleReload)
     .on("postgres_changes",{event:"*",schema:"public",table:"job_photos"},scheduleReload)
     .on("postgres_changes",{event:"*",schema:"public",table:"profiles"},scheduleReload)
+    .on("postgres_changes",{event:"*",schema:"public",table:"notes"},()=>window.NOTES&&NOTES.reload())
+    .on("postgres_changes",{event:"*",schema:"public",table:"maint_plans"},()=>window.MAINT&&MAINT.reload())
+    .on("postgres_changes",{event:"*",schema:"public",table:"maint_visits"},()=>window.MAINT&&MAINT.reload())
     .subscribe();
   document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") scheduleReload(); });
 }
@@ -191,13 +211,92 @@ const tagFor = v => el("span",{class:"tag a-"+(v||"none"), text: v?AV[v]:"Not se
 const isFree = (id,k) => ["all","am","pm"].includes(availOn(id,k));
 
 /* ---------------- tabs ---------------- */
-$$("#tabs button").forEach(b=>b.addEventListener("click",()=>{ show(b.dataset.v); if(b.dataset.v==="up") renderCards(); }));
+$$(".navbtn[data-v]").forEach(b=>b.addEventListener("click",()=>{ closeSheet(); show(b.dataset.v); window.scrollTo({top:0}); }));
 function show(v){
-  $$("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===v));
+  if(!$("#v-"+v)) v="home";
+  $$(".navbtn[data-v]").forEach(b=>{ if(b.dataset.v===v) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
+  const inBar=["home","jobs","up","maint"].includes(v);
+  $("#moreBtn") && ($("#moreBtn").toggleAttribute("aria-current", !inBar));
   $$("#app section[id^='v-']").forEach(x=>x.hidden = x.id!=="v-"+v);
+  document.title=(LABELS[v]||"OzTeen")+" · OzTeen Crew";
   try{ localStorage.setItem("oz-tab",v); }catch(e){}
+  if(v==="up" && S.started) renderCards();
+  if(v==="home" && window.HOME && S.started) HOME.render();
   if(window.BIZ && BIZ.onShow) BIZ.onShow(v);
+  if(window.MAINT && MAINT.onShow) MAINT.onShow(v);
 }
+
+/* ---------------- sheets: More, New, Me, Reminders ---------------- */
+function closeSheet(){ $("#sheetHost").replaceChildren(); }
+function openSheet(title, items){
+  const back=el("div",{class:"sheet-back",onclick:closeSheet});
+  const sh=el("div",{class:"sheet",role:"dialog","aria-label":title}, el("h4",{text:title}), items);
+  $("#sheetHost").replaceChildren(back, sh);
+  const first=sh.querySelector("button,a"); if(first) first.focus();
+}
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeSheet(); });
+const sheetItem = (label, sub, onclick, iconV) => el("button",{type:"button",class:"item",onclick:()=>{ closeSheet(); onclick(); }},
+  iconV&&document.querySelector('.rail .navbtn[data-v="'+iconV+'"] svg') ? document.querySelector('.rail .navbtn[data-v="'+iconV+'"] svg').cloneNode(true) : null,
+  el("span",{}, label, sub?el("small",{text:sub}):null));
+$("#moreBtn").addEventListener("click",()=>{
+  const go=v=>()=>{ show(v); window.scrollTo({top:0}); };
+  openSheet("More", [
+    sheetItem("Notes","Things to remember next time",go("notes"),"notes"),
+    sheetItem("My availability","When you can work",go("avail"),"avail"),
+    sheetItem("Team availability","Who's free",go("team"),"team"),
+    isOwner()?sheetItem("Clients & leads",null,go("clients"),"clients"):null,
+    isOwner()?sheetItem("Accounts",null,go("accounts"),"accounts"):null,
+    isOwner()?sheetItem("Quotes","Build and send quotes",go("quotes"),"quotes"):null,
+    isOwner()?sheetItem("People & access",null,go("admin"),"admin"):null,
+    sheetItem("Siri",null,go("siri"),"siri")]);
+});
+function newJobOfKind(kind){ S.sel=key(today()); S.editing="new"; S.newKind=kind; show("jobs"); renderCal(); renderPanel(); window.scrollTo({top:0}); setTimeout(()=>{ const p=$("#panel"); if(p) p.scrollIntoView({behavior:"smooth",block:"start"}); },60); }
+$("#newBtn").addEventListener("click",()=>{
+  openSheet("Add new", [
+    isOwner()?sheetItem("Job","Booked work on the calendar",()=>newJobOfKind("job"),"jobs"):null,
+    isOwner()?sheetItem("Quote visit","Going to look at a job and quote",()=>newJobOfKind("quote"),"quotes"):null,
+    isOwner()&&window.MAINT?sheetItem("Maintenance client","Regular visits, e.g. every 2 weeks",()=>{ show("maint"); MAINT.newPlan(); },"maint"):null,
+    window.NOTES?sheetItem("Note","Something to remember next time",()=>{ show("notes"); NOTES.newNote(); },"notes"):null,
+    isOwner()&&window.BIZ?sheetItem("Quote","Build a quote to send",()=>{ show("quotes"); BIZ.newQuote(); },"quotes"):null,
+    isOwner()&&window.BIZ?sheetItem("Lead","Someone who enquired",()=>{ show("clients"); BIZ.newLead(); },"clients"):null,
+    !isOwner()?sheetItem("Set my availability",null,()=>show("avail"),"avail"):null]);
+});
+$("#meBtn").addEventListener("click",()=>{
+  openSheet(pname(S.uid)+" · "+(isOwner()?"Owner":"Crew"), [
+    window.PUSH?PUSH.menuItem():null,
+    sheetItem("Siri setup",null,()=>show("siri"),"siri"),
+    el("button",{type:"button",class:"item",onclick:async()=>{ await sb.auth.signOut(); location.hash=""; location.reload(); }}, el("span",{text:"Sign out"}))]);
+});
+
+/* ---------------- reminders bell (owners) ---------------- */
+S.reminders=[];
+async function refreshBell(){
+  if(!isOwner()) return;
+  const {data,error}=await sb.rpc("my_reminders");
+  if(error){ S.reminders=[]; return; }
+  S.reminders=data||[];
+  const c=$("#bellCount"); c.textContent=S.reminders.length; c.hidden=!S.reminders.length;
+  if(window.HOME) HOME.render();
+}
+$("#bellBtn").addEventListener("click",()=>{
+  const items = S.reminders.length ? S.reminders.map(r=>{
+    const j=S.jobs.find(x=>x.id===r.job_id);
+    return el("div",{class:"remrow"},
+      el("div",{class:"remtxt"}, el("b",{text:r.title}), el("small",{text:r.body})),
+      j?el("div",{class:"remacts"},
+        r.kind==="quote_not_sent"
+          ? el("button",{type:"button",class:"btn small",text:"Quote sent",onclick:async()=>{ await markQuoteSent(j,true); closeSheet(); }})
+          : el("button",{type:"button",class:"btn small",text:"Complete",onclick:()=>{ closeSheet(); S.completing=j.id; openDetails(j.id); }}),
+        el("button",{type:"button",class:"btn ghost small",text:"Open",onclick:()=>{ closeSheet(); openDetails(j.id); }})):null);
+  }) : [el("p",{class:"muted",style:"margin:4px 8px 10px",text:"All caught up. Quote visits and jobs from yesterday or earlier that aren't ticked off show here."})];
+  openSheet("Reminders", items);
+});
+async function markQuoteSent(j, sent){
+  const {data,error}=await sb.rpc("mark_quote_sent",{p_job:j.id,p_sent:sent});
+  if(error){ toast("Couldn't update: "+error.message); return; }
+  toast(String(data)); await loadAll(); renderAll(); refreshBell();
+}
+const wazeUrl = (addr) => "https://waze.com/ul?q="+encodeURIComponent(addr+", NSW, Australia")+"&navigate=yes";
 
 /* ---------------- jobs calendar ---------------- */
 const endOf = j => (j.endDate && j.endDate>=j.date) ? j.endDate : j.date;
@@ -220,12 +319,14 @@ function renderCal(){
     g.append(el("button",{class:"day"+(d.getMonth()!==m.getMonth()?" other":"")+(k===tk?" today":"")+(k===S.sel?" sel":""),
       "aria-label":nice(k)+", "+js.length+" job"+(js.length===1?"":"s"), onclick:()=>{S.sel=k; S.editing=null; renderCal(); renderPanel();}},
       el("span",{class:"n"}, el("b",{text:d.getDate()}), free?el("i",{text:free+" free",title:free+" crew available"}):null),
-      js.slice(0,3).map(j=>el("span",{class:"chip s-"+(j.service||"Rubbish"), text:(j.time&&j.date===k?fmtTime(j.time)+" ":"")+j.title})),
+      js.slice(0,3).map(j=>el("span",{class:"chip s-"+(j.service||"Rubbish")+(j.done||(j.kind==="quote"&&j.quoteSent)?" done":"")+(j.kind==="quote"?" quote":""), text:(j.done||(j.kind==="quote"&&j.quoteSent)?"✓ ":"")+(j.kind==="quote"&&!/^quote/i.test(j.title)?"Quote: ":"")+(j.time&&j.date===k&&!j.done?fmtTime(j.time)+" ":"")+j.title})),
       js.length>3?el("span",{class:"more",text:"+"+(js.length-3)+" more"}):null));
   }
 }
 function jobCard(j, withDate){
-  return el("div",{class:"job",style:"--c:"+SC[j.service||"Rubbish"]},
+  return el("div",{class:"job"+(j.done?" isdone":"")+(j.kind==="quote"?" isquote":""),style:"--c:"+SC[j.service||"Rubbish"]},
+    j.done?el("span",{class:"donetag",text:"✓ Completed"}):null,
+    j.kind==="quote"?el("span",{class:"quotetag"+(j.quoteSent?" sent":""),text:j.quoteSent?"✓ Quote sent":"Quote visit"}):null,
     el("span",{class:"t"}, j.title, j.price!==null?el("b",{class:"jprice",text:fmtPrice(j.price)}):null),
     j.client?el("span",{class:"meta strong",text:j.client}):null,
     el("span",{class:"meta",text:[withDate?whenText(j):(j.time?fmtTime(j.time)+(j.endTime?"–"+fmtTime(j.endTime):""):"Time TBC"), j.suburb, SERVICES[j.service]].filter(Boolean).join(" · ")}),
@@ -233,6 +334,7 @@ function jobCard(j, withDate){
     j.crew.length?el("div",{class:"people"}, j.crew.map(c=>personChip(c))):el("span",{class:"meta",text:"No crew assigned yet"}),
     el("div",{class:"acts"},
       el("button",{class:"btn ghost",text:"Details",onclick:()=>openDetails(j.id)}),
+      (j.address||j.suburb)?el("a",{class:"btn ghost",href:wazeUrl([j.address,j.suburb].filter(Boolean).join(", ")),target:"_blank",rel:"noopener",text:"Waze"}):null,
       isOwner()?el("button",{class:"btn ghost",text:"Edit",onclick:()=>editJob(j)}):null,
       isOwner()?el("button",{class:"btn danger",text:"Delete",onclick:e=>confirmTwice(e.target,()=>deleteJob(j.id))}):null));
 }
@@ -253,7 +355,8 @@ function renderPanel(){
                : el("p",{class:"muted",style:"margin:0;font-size:14px",text:"Nobody has marked themselves available yet."})));
 }
 function jobForm(){
-  const j = S.editing==="new" ? {date:S.sel,endDate:"",time:"08:00",endTime:"12:00",title:"",client:"",price:null,address:"",suburb:"",service:"Rubbish",crew:[],notes:""} : {...S.jobs.find(x=>x.id===S.editing)};
+  const j = S.editing==="new" ? {date:S.sel,endDate:"",time:"08:00",endTime:"12:00",title:"",client:"",price:null,address:"",suburb:"",service:"Rubbish",crew:[],notes:"",kind:S.newKind||"job"} : {...S.jobs.find(x=>x.id===S.editing)};
+  S.newKind=null;
   const crewBox=el("div",{class:"crewpick"});
   const drawCrew=date=>{
     crewBox.replaceChildren();
@@ -262,7 +365,9 @@ function jobForm(){
   };
   const f=el("form",{class:"jobform"},
     el("h2",{text:S.editing==="new"?"New job":"Edit job"}),
-    el("label",{for:"f-title"},"Job",el("input",{id:"f-title",required:true,value:j.title,placeholder:"e.g. Garage clear-out (All in One Trip)"})),
+    el("div",{class:"seg big kindseg",role:"group","aria-label":"Type"},
+      ["job","quote"].map(k=>el("button",{type:"button","aria-pressed":(j.kind||"job")===k?"true":"false",text:k==="job"?"Job":"Quote visit",onclick:e=>{ e.currentTarget.parentNode.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b===e.currentTarget?"true":"false")); }}))),
+    el("label",{for:"f-title"},"What is it?",el("input",{id:"f-title",required:true,value:j.title,placeholder:"e.g. Garage clear-out (All in One Trip)"})),
     el("div",{class:"row2"},
       el("label",{for:"f-client"},"Client name",el("input",{id:"f-client",value:j.client||"",list:"f-clients",autocomplete:"off",placeholder:"e.g. Jason Miller"}),
         el("datalist",{id:"f-clients"},(window.BIZ&&BIZ.clientNames?BIZ.clientNames():[]).map(n=>el("option",{value:n})))),
@@ -288,6 +393,7 @@ function jobForm(){
       start_time:$("#f-time").value||null, end_time:$("#f-etime").value||null,
       address:$("#f-address").value.trim(), suburb:$("#f-suburb").value.trim(), notes:$("#f-notes").value.trim(),
       client_name:$("#f-client").value.trim(), price:$("#f-price").value===""?null:Math.round(parseFloat($("#f-price").value)*100)/100,
+      kind:(document.querySelector(".kindseg button[aria-pressed='true']")||{textContent:"Job"}).textContent==="Quote visit"?"quote":"job",
       crew:[...crewBox.querySelectorAll("input:checked")].map(i=>i.value), updated_at:new Date().toISOString() };
     busy($("#f-save"),true,"Saving…");
     const res = S.editing==="new" ? await sb.from("jobs").insert({...row, created_by:S.uid}) : await sb.from("jobs").update(row).eq("id",S.editing);
@@ -308,7 +414,7 @@ async function deleteJob(id){
 function editJob(j){ S.sel=j.date; S.editing=j.id; S.month=new Date(parse(j.date).getFullYear(),parse(j.date).getMonth(),1); show("jobs"); renderCal(); renderPanel(); window.scrollTo({top:0}); }
 function renderUpcoming(){
   const t=key(today()), e=key(addDays(today(),13));
-  const js=S.jobs.filter(j=>endOf(j)>=t&&j.date<=e).sort((a,b)=>(a.date+(a.time||"")).localeCompare(b.date+(b.time||"")));
+  const js=S.jobs.filter(j=>!j.done&&endOf(j)>=t&&j.date<=e).sort((a,b)=>(a.date+(a.time||"")).localeCompare(b.date+(b.time||"")));
   const box=$("#upcoming"); box.replaceChildren();
   box.append(...(js.length? js.map(j=>jobCard(j,true)) : [el("div",{class:"empty",text:isOwner()?"No jobs in the next two weeks. Pick a day on the calendar and tap “Add job”.":"No jobs booked in the next two weeks yet."})]));
 }
@@ -373,16 +479,26 @@ function renderTeam(){
 }
 
 /* ---------------- upcoming jobs: cards + details ---------------- */
-function openDetails(id){ S.openJob=id; show("up"); renderCards(); scrollToDetail(); }
+function openDetails(id){ S.openJob=id; const _j=S.jobs.find(x=>x.id===id); if(_j&&_j.kind==='quote'&&S.filter!=='quotes'&&_j.quoteSent) S.filter='quotes'; const jj=S.jobs.find(x=>x.id===id); if(jj&&jj.done) S.filter="done"; else if(S.filter==="done") S.filter="all"; renderFilters(); show("up"); renderCards(); scrollToDetail(); }
 function scrollToDetail(){ requestAnimationFrame(()=>{ const d=$("#detail"); if(d) d.scrollIntoView({behavior:"smooth",block:"nearest"}); }); }
-const FILTERS=[["all","All"],["mine","My jobs"],["Rubbish","Rubbish"],["Gardens","Gardens"],["Pressure","Pressure washing"]];
+const FILTERS=[["all","All"],["mine","My jobs"],["quotes","Quote visits"],["Rubbish","Rubbish"],["Gardens","Gardens"],["Pressure","Pressure washing"],["Stump","Stump grinding"],["done","Completed"]];
 function renderFilters(){
   const f=$("#filters"); f.replaceChildren();
   FILTERS.forEach(([v,t])=>f.append(el("button",{type:"button","aria-pressed":S.filter===v?"true":"false",text:t,onclick:()=>{S.filter=v; renderFilters(); renderCards();}})));
 }
 function upcomingJobs(){
+  const list=_upcomingJobs();
+  if(S.openJob && !list.some(j=>j.id===S.openJob)){ const j=S.jobs.find(x=>x.id===S.openJob); if(j) list.unshift(j); }
+  return list;
+}
+function _upcomingJobs(){
   const t=key(today());
-  return S.jobs.filter(j=>endOf(j)>=t)
+  if(S.filter==="done"){
+    const from=key(addDays(today(),-60));
+    return S.jobs.filter(j=>j.done && endOf(j)>=from).sort((a,b)=>(b.completedAt||b.date).localeCompare(a.completedAt||a.date));
+  }
+  if(S.filter==="quotes") return S.jobs.filter(j=>j.kind==="quote" && (!j.quoteSent || endOf(j)>=t)).sort((a,b)=>(a.date+(a.time||"")).localeCompare(b.date+(b.time||"")));
+  return S.jobs.filter(j=>!j.done && endOf(j)>=t && !(j.kind==="quote"&&j.quoteSent))
     .filter(j=>S.filter==="all"||(S.filter==="mine"?j.crew.includes(S.uid):j.service===S.filter))
     .sort((a,b)=>(a.date+(a.time||"")).localeCompare(b.date+(b.time||"")));
 }
@@ -409,10 +525,33 @@ function renderCards(){
     if(openIdx>=0 && (i===js.length-1 || (i+1)%cols===0) && Math.floor(openIdx/cols)===Math.floor(i/cols)) box.append(detailView(js[openIdx]));
   });
 }
+const canComplete = j => j.kind!=="quote" && !j.done && (isOwner() || j.crew.includes(S.uid));
+function completeForm(j){
+  const f=el("form",{class:"completeform"},
+    el("h3",{text:"Mark “"+j.title+"” as complete"}),
+    el("p",{class:"hint",text:"This saves the job to Accounts with the figures below."}),
+    el("div",{class:"cgrid"},
+      el("label",{for:"cf-price"},"Final price ($)",el("input",{id:"cf-price",type:"number",step:"0.01",min:"0",inputmode:"decimal",value:j.price===null?"":String(j.price),placeholder:"0.00",required:true})),
+      el("label",{for:"cf-tip"},"Tip fees ($)",el("input",{id:"cf-tip",type:"number",step:"0.01",min:"0",inputmode:"decimal",placeholder:"0.00"})),
+      el("label",{for:"cf-other"},"Other costs ($)",el("input",{id:"cf-other",type:"number",step:"0.01",min:"0",inputmode:"decimal",placeholder:"0.00"}))),
+    el("label",{for:"cf-cash",class:"cashtoggle"},el("input",{type:"checkbox",id:"cf-cash"}),el("span",{text:"Paid in cash"})),
+    el("div",{class:"formacts"},
+      el("button",{class:"btn",type:"submit",id:"cf-save",text:"Complete job"}),
+      el("button",{class:"btn ghost",type:"button",text:"Cancel",onclick:()=>{ S.completing=null; renderCards(); }})));
+  f.addEventListener("submit",async e=>{
+    e.preventDefault();
+    const n=id=>{ const v=parseFloat($(id).value); return isFinite(v)?Math.round(v*100)/100:0; };
+    busy($("#cf-save"),true,"Saving…");
+    const {data,error}=await sb.rpc("complete_job",{p_job:j.id,p_price:n("#cf-price"),p_tip:n("#cf-tip"),p_other:n("#cf-other"),p_cash:$("#cf-cash").checked,p_notes:""});
+    if(error){ busy($("#cf-save"),false,"Complete job"); toast("Couldn't complete: "+error.message); return; }
+    S.completing=null; toast(String(data||"Completed")); await loadAll(); if(window.BIZ&&isOwner()) await BIZ.reload(); renderAll();
+  });
+  return f;
+}
 function detailView(j){
   const days=jobDays(j), hpd=hoursPerDay(j), crew=j.crew;
   const loc=[j.address,j.suburb].filter(Boolean).join(", ");
-  const mapUrl=loc?"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(loc+" NSW"):null;
+  const mapUrl=loc?wazeUrl(loc):null;
   const crewList = crew.length ? el("div",{class:"people"}, crew.map(id=>{
       const free=days.filter(k=>isFree(id,k)).length;
       return personChip(id, days.length===1?tagFor(availOn(id,days[0])):el("span",{class:"tag "+(free===days.length?"a-all":free?"a-am":"a-off"),text:free+"/"+days.length+" days free"}));
@@ -421,17 +560,23 @@ function detailView(j){
                        : days.length+" day"+(days.length===1?"":"s")+" · add a finish time to see hours";
   return el("div",{class:"detail",id:"detail"},
     el("div",{class:"dh"},
-      el("div",{}, el("span",{class:"tag",style:"background:"+SC[j.service]+";color:#fff",text:SERVICES[j.service]||"Job"}), el("h2",{text:j.title})),
+      el("div",{}, el("span",{class:"tag",style:"background:"+SC[j.service]+";color:#0A0A0B",text:SERVICES[j.service]||"Job"}), el("h2",{text:j.title})),
       el("div",{style:"display:flex;gap:6px"},
+        j.kind==="quote"&&(isOwner()||j.crew.includes(S.uid))?el("button",{class:j.quoteSent?"btn ghost":"btn",text:j.quoteSent?"Undo quote sent":"Quote sent ✓",onclick:()=>markQuoteSent(j,!j.quoteSent)}):null,
+        j.kind==="quote"&&isOwner()&&window.BIZ?el("button",{class:"btn ghost",text:"Build quote",onclick:()=>BIZ.quoteFromVisit(j)}):null,
+        j.kind!=="quote"&&canComplete(j)?el("button",{class:"btn",text:"Mark complete",onclick:()=>{ S.completing=j.id; renderCards(); }}):null,
         isOwner()?el("button",{class:"btn ghost",text:"Edit",onclick:()=>editJob(j)}):null,
-        isOwner()&&window.BIZ?el("button",{class:"btn ghost",text:"Add to accounts",onclick:()=>BIZ.fromCalendarJob(j)}):null,
-        el("button",{class:"icon","aria-label":"Close details",text:"✕",onclick:()=>{S.openJob=null; renderCards();}}))),
+        el("button",{class:"icon","aria-label":"Close details",text:"✕",onclick:()=>{S.openJob=null; S.completing=null; renderCards();}}))),
+    j.kind==="quote"?el("div",{class:"donebar"+(j.quoteSent?"":" warn"),text:j.quoteSent?"✓ Quote sent"+(j.quoteSentAt?" on "+new Date(j.quoteSentAt).toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"}):"")+".":"Quote visit. After the visit, send the quote and tick “Quote sent”. You'll get a reminder the day after if it isn't ticked."}):null,
+    window.NOTES?NOTES.forJobBox(j):null,
+    j.done?el("div",{class:"donebar",text:"✓ Completed"+(j.completedAt?" on "+new Date(j.completedAt).toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"}):"")+(j.completedBy?" by "+pname(j.completedBy):"")+". It's been added to Accounts."}):null,
+    S.completing===j.id&&!j.done?completeForm(j):null,
     el("div",{class:"dcol"},
       el("dl",{class:"facts"},
-        el("dt",{text:"Quote"}), el("dd",{class:"dprice",text:j.price===null?"Not set":fmtPrice(j.price)}),
+        j.kind==="quote"?null:el("dt",{text:"Quote"}), j.kind==="quote"?null:el("dd",{class:"dprice",text:j.price===null?"Not set":fmtPrice(j.price)}),
         el("dt",{text:"Client"}), el("dd",{text:j.client||"Not set"}),
         el("dt",{text:"When"}), el("dd",{text:whenText(j)}),
-        el("dt",{text:"Location"}), el("dd",{}, loc||"Not set", mapUrl?el("div",{},el("a",{href:mapUrl,target:"_blank",rel:"noopener",text:"Open in Google Maps ↗"})):null),
+        el("dt",{text:"Location"}), el("dd",{}, loc||"Not set", mapUrl?el("div",{},el("a",{href:mapUrl,target:"_blank",rel:"noopener",text:"Directions in Waze ↗"})):null),
         el("dt",{text:"Expected"}), el("dd",{text:expected}),
         el("dt",{text:"Crew"}), el("dd",{},crewList),
         j.notes?el("dt",{text:"Notes"}):null, j.notes?el("dd",{style:"font-weight:500;white-space:pre-wrap",text:j.notes}):null),
@@ -542,7 +687,7 @@ function renderAdmin(){
 }
 
 /* ---------------- render all + buttons ---------------- */
-function renderAll(){ renderCal(); if(S.editing===null) renderPanel(); renderUpcoming(); renderWeeks(); renderTeam(); renderFilters(); renderCards(); renderAdmin(); if(isOwner() && window.BIZ) BIZ.render(); }
+function renderAll(){ renderCal(); if(S.editing===null) renderPanel(); renderUpcoming(); renderWeeks(); renderTeam(); renderFilters(); renderCards(); renderAdmin(); if(isOwner() && window.BIZ) BIZ.render(); if(window.MAINT) MAINT.render(); if(window.NOTES) NOTES.render(); if(window.HOME) HOME.render(); }
 $("#prevM").onclick=()=>{S.month=new Date(S.month.getFullYear(),S.month.getMonth()-1,1); renderCal();};
 $("#nextM").onclick=()=>{S.month=new Date(S.month.getFullYear(),S.month.getMonth()+1,1); renderCal();};
 $("#todayBtn").onclick=()=>{const t=today(); S.month=new Date(t.getFullYear(),t.getMonth(),1); S.sel=key(t); S.editing=null; renderCal(); renderPanel();};

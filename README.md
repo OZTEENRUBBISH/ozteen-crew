@@ -162,3 +162,47 @@ These three tabs only appear for owners. Crew can't see them, and the database b
 - **Clients & leads:** add past customers and enquiries. Leads have a stage (New → Contacted → Quoted → Won/Lost) and a follow-up date, which turns red when it's due. "Won → client" moves a lead across. "Quote" starts a quote with their details filled in.
 - **Accounts:** one row per job: job number (leave blank for the next number), date, client, quote, tip fees, other costs, and the "Paid in cash" tick. Profit is worked out automatically. The tiles show profit for the past week, month, 3 months, year and all time. Filter by financial year, and use **Export CSV** for your accountant or tax return.
 - **Quotes:** fill in the template on the left and the preview updates on the right. **Save as PDF** saves the quote and opens the print window. Choose *Save as PDF* (on iPhone: Share → Print, then Share again). Quote numbers start at Q-1001. From **More**, you can duplicate a quote, delete it, or turn it into an Accounts entry.
+
+---
+
+## Siri: add and complete jobs by voice (iPhone)
+
+**Setup (once):** Supabase → SQL Editor → New query → paste all of `setup-siri.sql` → Run. It also adds Stump grinding as a service and "completed" jobs.
+
+- **"Hey Siri, New OzTeen job"** (owners): Siri asks for the job, client, day, time, suburb, price and service, and adds it to the calendar.
+- **"Hey Siri, Complete OzTeen job"** (owners, and crew for jobs they're on): pick the job, say the final price (or "same"), tip fees, other costs and cash yes/no. The job is marked done and added to Accounts.
+- **Website:** every job has a **Mark complete** button that does the same thing. Completed jobs move to the **Completed** filter in Upcoming jobs.
+- **Set up:** open the **Siri** tab. Each person makes their own Siri key there. Owners follow the build guide on that page once, then share the shortcuts by pasting the iCloud links into the boxes at the bottom. Crew then get an "Add to iPhone" button.
+- **Security:** keys are stored scrambled. Turning off a key, or removing someone under Team accounts, stops their Siri straight away.
+
+---
+
+## Version 2: new black design, Home, Maintenance, Notes, quote visits, reminders
+
+**Your data:** `setup-v2.sql` only *adds* new tables and columns. Nothing is deleted or changed, so every job, client, account, quote, note and photo stays exactly as it is. It also includes the Siri setup, so run it even if you skipped `setup-siri.sql`.
+
+### Put it live
+1. **Supabase → SQL Editor → New query** → paste all of `setup-v2.sql` → **Run**. You should see "Success. No rows returned".
+2. **GitHub → your ozteen-crew repo → Add file → Upload files.** Drag in everything from this zip except `config.js` and the `supabase` folder (keep your own config.js). That's: index.html, styles.css, app.js, business.js, siri.js, notes.js, maint.js, home.js, push.js, sw.js, manifest.webmanifest, icon-180.png, icon-192.png, icon-512.png, plus the .sql files and README.md if you like. Then **Commit changes**.
+3. Wait a minute and hard-refresh crew.ozteen.com (Cmd+Shift+R). On iPhone, close and reopen Safari.
+
+### What's new
+- **Home:** next job (Complete, Waze, Details), today's timeline, things to tick off, coming up, crew today, notes for today's clients, leads to call, maintenance this week, and profit this month (owners).
+- **Phone layout:** bottom tab bar (Home, Calendar, Jobs, Maintenance, More). On a computer there's an icon menu on the left.
+- **+ New:** add a job, quote visit, maintenance client, note, quote or lead from anywhere.
+- **Quote visits:** when adding to the calendar, choose *Job* or *Quote visit*. Quote visits get a **Quote sent ✓** button and a **Build quote** button that fills in a quote for you.
+- **Reminders (owners):** the bell shows quote visits not marked "Quote sent" and jobs not marked complete, from the day after. Phone notifications: see below.
+- **Maintenance:** add regular clients (every N weeks or months). Visits appear on a 4-week calendar. Drag a visit to another day (computer), or tap it to move it, change the time, skip it, or add it to the job calendar. **Group visits** suggests moves so several clients share one day, within a few days of their normal date. **+ Visit** adds a one-off extra visit.
+- **Notes:** notes about a client show automatically on every job for that client (and on Home) until someone ticks them off.
+- **Quotes:** pick Rubbish, Gardens, Pressure washing or Stump grinding. The heading, website, email and ABN switch to that business (all editable). The quote number can be changed. Tap the bin next to any address, phone, email, website or ABN to remove it from the quote (or hover over the line on the preview and click the red bin). Tap **Show** to bring it back.
+- **Waze:** all directions links now open Waze.
+- **Install as an app:** in Safari tap Share → **Add to Home Screen**.
+
+### Phone notifications (one-time setup, owners, about 15 minutes)
+Open **People & access** on the site and follow the **Phone notifications** card. It makes your keys in the browser, then walks you through:
+1. Adding 4 secrets in Supabase (**Edge Functions → Secrets**).
+2. Creating the `send-reminders` function (**Edge Functions → Deploy a new function → Via Editor**) and pasting in `supabase/functions/send-reminders/index.ts` from this zip.
+3. Switching on **pg_cron** and **pg_net** (**Database → Extensions**) and running the one SQL line it gives you. This sends reminders at 9am every day (8am in winter).
+4. On each owner's iPhone: add the site to the Home Screen, open it from the icon, tap your initials → **Turn on notifications**.
+
+Each reminder is only sent once. If more than 3 are due on the same morning, you get one summary instead.

@@ -6,7 +6,13 @@
 <meta name="robots" content="noindex,nofollow">
 <title>OzTeen Crew</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&family=Open+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&family=Open+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400;1,600&display=swap">
+<meta name="theme-color" content="#0A0A0B">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="OzTeen Crew">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -76,21 +82,35 @@
 
 <!-- ===================== APP ===================== -->
 <div id="app" hidden>
-<div class="wrap">
-  <header>
-    <div class="brand"><b>OzTeen</b><span>Crew board</span></div>
-    <div class="me"><span id="meChip"></span><button class="btn ghost small" type="button" data-signout>Sign out</button></div>
-  </header>
-  <nav role="tablist" id="tabs">
-    <button role="tab" aria-selected="true" data-v="jobs">Jobs calendar</button>
-    <button role="tab" aria-selected="false" data-v="avail">My availability</button>
-    <button role="tab" aria-selected="false" data-v="team">Team availability</button>
-    <button role="tab" aria-selected="false" data-v="up">Upcoming jobs</button>
-    <button role="tab" aria-selected="false" data-v="clients" data-owner hidden>Clients &amp; leads</button>
-    <button role="tab" aria-selected="false" data-v="accounts" data-owner hidden>Accounts</button>
-    <button role="tab" aria-selected="false" data-v="quotes" data-owner hidden>Quotes</button>
-    <button role="tab" aria-selected="false" data-v="admin" data-owner hidden>Team accounts</button>
+<div class="shell">
+  <nav class="rail" id="tabs" aria-label="Main">
+    <div class="rail-logo" aria-hidden="true">O</div>
+    <button type="button" class="navbtn" data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Home</span></button>
+    <button type="button" class="navbtn" data-v="jobs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Calendar</span></button>
+    <button type="button" class="navbtn" data-v="up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg><span>Jobs</span></button>
+    <button type="button" class="navbtn" data-v="maint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><span>Maintenance</span></button>
+    <button type="button" class="navbtn" data-v="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>Notes</span></button>
+    <button type="button" class="navbtn" data-v="avail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg><span>Availability</span></button>
+    <button type="button" class="navbtn" data-v="team"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 20c0-2.5 1.5-4.5 4-4.5"/></svg><span>Team</span></button>
+    <div class="rail-sep" data-owner hidden></div>
+    <button type="button" class="navbtn" data-v="clients" data-owner hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M8 17c.8-1.8 2.2-2.7 4-2.7s3.2.9 4 2.7"/></svg><span>Clients</span></button>
+    <button type="button" class="navbtn" data-v="accounts" data-owner hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg><span>Accounts</span></button>
+    <button type="button" class="navbtn" data-v="quotes" data-owner hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>Quotes</span></button>
+    <button type="button" class="navbtn" data-v="admin" data-owner hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>People</span></button>
+    <div class="rail-sep"></div>
+    <button type="button" class="navbtn" data-v="siri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Siri</span></button>
   </nav>
+<div class="maincol">
+  <header class="topbar">
+    <div class="brand"><b>OzTeen</b><span>Crew</span></div>
+    <div class="top-actions">
+      <button type="button" class="icon bellbtn" id="bellBtn" aria-label="Reminders" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 21h4"/></svg><span class="count" id="bellCount" hidden></span></button>
+      <button type="button" class="btn" id="newBtn" aria-haspopup="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New</span></button>
+      <button type="button" class="avatarbtn" id="meBtn" aria-label="Your account"></button>
+    </div>
+  </header>
+<div class="wrap">
+  <section id="v-home" hidden><div id="homePage"></div></section>
 
   <section id="v-jobs">
     <div class="jobs">
@@ -161,6 +181,24 @@
     <div class="note" id="addCrewHelp" hidden></div>
     <div class="note lock">Passwords are stored scrambled, so nobody can see them, including owners. If someone is locked out, send them a reset link, or set a new temporary password for them in Supabase.</div>
     <div class="tscroll" id="adminTable"></div>
+    <div id="pushSetup" style="margin-top:16px"></div>
+  </section>
+
+  <!-- ===== Maintenance ===== -->
+  <section id="v-maint" hidden><div id="maintPage"></div></section>
+
+  <!-- ===== Notes ===== -->
+  <section id="v-notes" hidden><div id="notesPage"></div></section>
+
+  <!-- ===== Siri ===== -->
+  <section id="v-siri" hidden>
+    <div class="availhead">
+      <div>
+        <h2>Siri</h2>
+        <p class="muted nm">Use the crew board by voice on your iPhone.</p>
+      </div>
+    </div>
+    <div class="siri" id="siriPage"><p class="muted">Loading…</p></div>
   </section>
 
   <!-- ===== Owners only: clients & leads ===== -->
@@ -240,11 +278,26 @@
   </section>
 </div>
 </div>
+</div>
+  <nav class="tabbar" aria-label="Main (phone)">
+    <button type="button" class="navbtn" data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Home</span></button>
+    <button type="button" class="navbtn" data-v="jobs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Calendar</span></button>
+    <button type="button" class="navbtn" data-v="up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg><span>Jobs</span></button>
+    <button type="button" class="navbtn" data-v="maint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><span>Maintenance</span></button>
+    <button type="button" class="navbtn" id="moreBtn" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>More</span></button>
+  </nav>
+<div id="sheetHost"></div>
+</div>
 <div class="toast" id="toast" hidden></div>
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="app.js"></script>
 <script src="business.js"></script>
+<script src="siri.js"></script>
+<script src="notes.js"></script>
+<script src="maint.js"></script>
+<script src="home.js"></script>
+<script src="push.js"></script>
 </body>
 </html>
