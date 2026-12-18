@@ -144,7 +144,7 @@ async function loadAll(){
   const from=key(addDays(today(),-120)), aFrom=key(addDays(today(),-35)), aTo=key(addDays(today(),70));
   const [p,j,a,ph,jp]=await Promise.all([
     sb.from("profiles").select("*").order("name"),
-    sb.from("jobs").select("*").gte("start_date",from).order("start_date"),
+    sb.from("jobs").select("*").or("start_date.gte."+from+",status.eq.done").order("start_date"),   // recent jobs + every completed job
     sb.from("availability").select("user_id,day,status").gte("day",aFrom).lte("day",aTo),
     sb.from("job_photos").select("*").order("created_at"),
     sb.from("job_prices").select("job_id,price"),   // owners only: crew get no rows
@@ -559,8 +559,7 @@ function upcomingJobs(){
 function _upcomingJobs(){
   const t=key(today());
   if(S.filter==="done"){
-    const from=key(addDays(today(),-60));
-    return S.jobs.filter(j=>j.done && endOf(j)>=from).sort((a,b)=>(b.completedAt||b.date).localeCompare(a.completedAt||a.date));
+    return S.jobs.filter(j=>j.done).sort((a,b)=>(b.completedAt||b.date).localeCompare(a.completedAt||a.date));
   }
   if(S.filter==="quotes") return S.jobs.filter(j=>j.kind==="quote" && (!j.quoteSent || endOf(j)>=t)).sort((a,b)=>(a.date+(a.time||"")).localeCompare(b.date+(b.time||"")));
   return S.jobs.filter(j=>!j.done && endOf(j)>=t && !(j.kind==="quote"&&j.quoteSent))
@@ -570,8 +569,9 @@ function _upcomingJobs(){
 const photosFor = id => S.photos[id]||[];
 function renderCards(){
   const box=$("#cards"); box.replaceChildren();
+  const ttl=$("#upTitle"); if(ttl) ttl.textContent=S.filter==="done"?"Completed jobs":S.filter==="quotes"?"Quote visits":"Upcoming jobs";
   const js=upcomingJobs();
-  if(!js.length){ box.append(el("div",{class:"empty",style:"grid-column:1/-1",text:S.filter==="mine"?"You're not on any upcoming jobs yet.":"No upcoming jobs. Jobs added on the calendar show up here."})); return; }
+  if(!js.length){ box.append(el("div",{class:"empty",style:"grid-column:1/-1",text:S.filter==="mine"?"You're not on any upcoming jobs yet.":S.filter==="done"?"No completed jobs yet. Jobs show here once they're marked complete.":"No upcoming jobs. Jobs added on the calendar show up here."})); return; }
   const cols=Math.max(1,Math.floor((box.clientWidth+18)/(230+18)));
   const openIdx=js.findIndex(x=>x.id===S.openJob);
   js.forEach((j,i)=>{

@@ -25,6 +25,10 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute
 .brand b{font-weight:800;font-size:22px;letter-spacing:-.02em}
 .brand span{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:700}
 .brand.light b{color:var(--side-ink)} .brand.light span{color:var(--side-muted)}
+.brand{align-items:center}
+.brandlogo{height:40px;width:auto;display:block}
+.topbar .brandlogo{height:32px}
+.rail-logo img{height:30px;width:auto;display:block}
 .btn{background:var(--green);color:var(--green-ink);border:0;border-radius:10px;padding:10px 16px;font-weight:700;min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;white-space:nowrap}
 .btn:hover{filter:brightness(1.08)}
 .btn:disabled{opacity:.6;cursor:default}
@@ -63,7 +67,7 @@ label.check input{width:18px;height:18px;accent-color:var(--green)}
 /* ---------- App shell ---------- */
 .shell{display:flex;min-height:100vh}
 .rail{position:sticky;top:0;align-self:flex-start;height:100vh;width:88px;flex:0 0 88px;border-right:1px solid var(--line);background:var(--bg);display:flex;flex-direction:column;align-items:center;gap:2px;padding:16px 0;overflow-y:auto;margin:0}
-.rail-logo{width:40px;height:40px;border-radius:12px;background:var(--green);color:var(--green-ink);font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center;margin-bottom:14px;flex-shrink:0}
+.rail-logo{width:48px;height:40px;border-radius:12px;background:transparent;color:var(--green-ink);font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center;margin-bottom:14px;flex-shrink:0}
 .rail .navbtn{width:72px;flex-shrink:0;background:none;border:0;border-radius:12px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 2px;font-size:11px;font-weight:600;line-height:1.2;text-align:center}
 .rail .navbtn svg{width:20px;height:20px}
 .rail .navbtn:hover{color:var(--ink);background:var(--surface)}
