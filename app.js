@@ -129,27 +129,32 @@ async function handleSession(session){
 }
 
 /* ---------------- data ---------------- */
-function toJob(r){
+// Prices live in the owner-only job_prices table; crew never get one.
+const toNum = v => (v===null||v===undefined||v==="") ? null : Number(v);
+function toJob(r, prices){
+  const price = !isOwner() ? null : (prices && prices[r.id]!==undefined ? prices[r.id] : toNum(r.price));
   return {id:r.id, title:r.title, service:r.service, date:r.start_date, endDate:r.end_date||"",
     time:(r.start_time||"").slice(0,5), endTime:(r.end_time||"").slice(0,5),
     address:r.address||"", suburb:r.suburb||"", notes:r.notes||"", crew:r.crew||[], createdBy:r.created_by, done:r.status==="done", completedAt:r.completed_at||null, completedBy:r.completed_by||null,
-    client:r.client_name||"", price:(r.price===null||r.price===undefined||r.price==="")?null:Number(r.price),
+    client:r.client_name||"", price,
     kind:r.kind==="quote"?"quote":"job", quoteSent:!!r.quote_sent, quoteSentAt:r.quote_sent_at||null, reminderOff:!!r.reminder_off};
 }
 const fmtPrice = n => (n===null||n===undefined||isNaN(n)) ? "" : Number(n).toLocaleString("en-AU",{style:"currency",currency:"AUD",minimumFractionDigits:Number(n)%1?2:0,maximumFractionDigits:2});
 async function loadAll(){
   const from=key(addDays(today(),-120)), aFrom=key(addDays(today(),-35)), aTo=key(addDays(today(),70));
-  const [p,j,a,ph]=await Promise.all([
+  const [p,j,a,ph,jp]=await Promise.all([
     sb.from("profiles").select("*").order("name"),
     sb.from("jobs").select("*").gte("start_date",from).order("start_date"),
     sb.from("availability").select("user_id,day,status").gte("day",aFrom).lte("day",aTo),
     sb.from("job_photos").select("*").order("created_at"),
+    sb.from("job_prices").select("job_id,price"),   // owners only: crew get no rows
   ]);
   const err=[p,j,a,ph].find(r=>r.error);
   if(err){ toast("Couldn't load everything. Check your connection."); console.error(err.error); }
   S.profiles={}; (p.data||[]).forEach(x=>S.profiles[x.id]=x);
   if(S.profiles[S.uid]) S.me=S.profiles[S.uid];
-  S.jobs=(j.data||[]).map(toJob);
+  const prices={}; if(!jp.error) (jp.data||[]).forEach(x=>prices[x.job_id]=toNum(x.price));
+  S.jobs=(j.data||[]).map(r=>toJob(r,prices));
   S.avail={}; (a.data||[]).forEach(r=>{ (S.avail[r.user_id]=S.avail[r.user_id]||{})[r.day]=r.status; });
   if(!dirty && !saving){ S.myDays={...(S.avail[S.uid]||{})}; S.myNote=(S.me&&S.me.availability_note)||""; if(document.activeElement!==$("#availNote")) $("#availNote").value=S.myNote; }
   // photos: signed links (bucket is private)
@@ -194,6 +199,10 @@ async function startApp(){
     .on("postgres_changes",{event:"*",schema:"public",table:"notes"},()=>window.NOTES&&NOTES.reload())
     .on("postgres_changes",{event:"*",schema:"public",table:"maint_plans"},()=>window.MAINT&&MAINT.reload())
     .on("postgres_changes",{event:"*",schema:"public",table:"maint_visits"},()=>window.MAINT&&MAINT.reload())
+    .subscribe();
+  if(isOwner()) sb.channel("owner-prices")
+    .on("postgres_changes",{event:"*",schema:"public",table:"job_prices"},scheduleReload)
+    .on("postgres_changes",{event:"*",schema:"public",table:"maint_plan_prices"},()=>window.MAINT&&MAINT.reload())
     .subscribe();
   document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") scheduleReload(); });
 }
@@ -381,7 +390,7 @@ function jobCard(j, withDate){
   return el("div",{class:"job"+(j.done?" isdone":"")+(j.kind==="quote"?" isquote":""),style:"--c:"+SC[j.service||"Rubbish"]},
     j.done?el("span",{class:"donetag",text:"✓ Completed"}):null,
     j.kind==="quote"?el("span",{class:"quotetag"+(j.quoteSent?" sent":""),text:j.quoteSent?"✓ Quote sent":"Quote visit"}):null,
-    el("span",{class:"t"}, j.title, j.price!==null?el("b",{class:"jprice",text:fmtPrice(j.price)}):null),
+    el("span",{class:"t"}, j.title, isOwner()&&j.price!==null?el("b",{class:"jprice",text:fmtPrice(j.price)}):null),
     j.client?el("span",{class:"meta strong",text:j.client}):null,
     el("span",{class:"meta",text:[withDate?whenText(j):(j.time?fmtTime(j.time)+(j.endTime?"–"+fmtTime(j.endTime):""):"Time TBC"), j.suburb, SERVICES[j.service]].filter(Boolean).join(" · ")}),
     j.notes?el("span",{class:"meta",text:j.notes}):null,
@@ -437,7 +446,7 @@ function jobForm(){
       el("label",{for:"f-suburb"},"Suburb",el("input",{id:"f-suburb",value:j.suburb,placeholder:"e.g. Dee Why"})),
       el("label",{for:"f-service"},"Service",el("select",{id:"f-service"}, Object.entries(SERVICES).map(([v,t])=>el("option",{value:v,selected:j.service===v},t))))),
     el("label",{},"Crew"), crewBox,
-    el("label",{for:"f-notes"},"Notes",el("textarea",{id:"f-notes",rows:"2",placeholder:"Access, quote amount, customer phone…"},j.notes)),
+    el("label",{for:"f-notes"},"Notes",el("textarea",{id:"f-notes",rows:"2",placeholder:"Access, gate code, customer phone… (crew can see this, so no prices)"},j.notes)),
     el("div",{class:"formacts"}, el("button",{class:"btn",type:"submit",id:"f-save",text:"Save job"}), el("button",{class:"btn ghost",type:"button",text:"Cancel",onclick:()=>{S.editing=null; renderPanel();}})));
   drawCrew(j.date);
   f.addEventListener("submit",async e=>{
@@ -452,6 +461,8 @@ function jobForm(){
     busy($("#f-save"),true,"Saving…");
     const res = S.editing==="new" ? await sb.from("jobs").insert({...row, created_by:S.uid}) : await sb.from("jobs").update(row).eq("id",S.editing);
     if(res.error){ busy($("#f-save"),false,"Save job"); toast("Couldn't save the job: "+res.error.message); return; }
+    // A saved price goes to the owner-only price table by itself; a cleared one is removed here.
+    if(S.editing!=="new" && row.price===null) await sb.from("job_prices").delete().eq("job_id",S.editing);
     toast(S.editing==="new"?"Job added":"Job updated"); S.sel=sd; S.editing=null;
     await loadAll(); renderAll();
   });
@@ -573,7 +584,7 @@ function renderCards(){
         ph.length?el("span",{class:"count",text:ph.length+" photo"+(ph.length===1?"":"s")}):null),
       el("span",{class:"cline"},
         el("span",{class:"ct",text:j.title}),
-        el("span",{class:"cprice"+(j.price===null?" none":""),text:j.price===null?"No price":fmtPrice(j.price)})),
+        isOwner()?el("span",{class:"cprice"+(j.price===null?" none":""),text:j.price===null?"No price":fmtPrice(j.price)}):null),
       j.client?el("span",{class:"cclient",text:j.client}):null,
       el("span",{class:"cd",text:whenText(j)+(j.suburb?" · "+j.suburb:"")})));
     if(openIdx>=0 && (i===js.length-1 || (i+1)%cols===0) && Math.floor(openIdx/cols)===Math.floor(i/cols)) box.append(detailView(js[openIdx]));
@@ -581,6 +592,7 @@ function renderCards(){
 }
 const canComplete = j => j.kind!=="quote" && !j.done && (isOwner() || j.crew.includes(S.uid));
 function completeForm(j){
+  if(!isOwner()) return crewCompleteForm(j);
   const f=el("form",{class:"completeform"},
     el("h3",{text:"Mark “"+j.title+"” as complete"}),
     el("p",{class:"hint",text:"This saves the job to Accounts with the figures below."}),
@@ -599,6 +611,25 @@ function completeForm(j){
     const {data,error}=await sb.rpc("complete_job",{p_job:j.id,p_price:n("#cf-price"),p_tip:n("#cf-tip"),p_other:n("#cf-other"),p_cash:$("#cf-cash").checked,p_notes:""});
     if(error){ busy($("#cf-save"),false,"Complete job"); toast("Couldn't complete: "+error.message); return; }
     S.completing=null; toast(String(data||"Completed")); await loadAll(); if(window.BIZ&&isOwner()) await BIZ.reload(); renderAll();
+  });
+  return f;
+}
+// Crew: no prices, fees or cash. Owners check those in Accounts afterwards.
+function crewCompleteForm(j){
+  const f=el("form",{class:"completeform"},
+    el("h3",{text:"Mark “"+j.title+"” as complete"}),
+    el("p",{class:"hint",text:"Tick it off once the job's finished. Max and Nick sort out the rest."}),
+    el("label",{for:"cf-notes"},"Anything Max and Nick should know? (optional)",
+      el("textarea",{id:"cf-notes",rows:"3",placeholder:"Extra work done, tip docket number, anything left behind…"})),
+    el("div",{class:"formacts"},
+      el("button",{class:"btn",type:"submit",id:"cf-save",text:"Complete job"}),
+      el("button",{class:"btn ghost",type:"button",text:"Cancel",onclick:()=>{ S.completing=null; renderCards(); }})));
+  f.addEventListener("submit",async e=>{
+    e.preventDefault();
+    busy($("#cf-save"),true,"Saving…");
+    const {data,error}=await sb.rpc("complete_job",{p_job:j.id,p_price:null,p_tip:null,p_other:null,p_cash:false,p_notes:$("#cf-notes").value.trim()});
+    if(error){ busy($("#cf-save"),false,"Complete job"); toast("Couldn't complete: "+error.message); return; }
+    S.completing=null; toast(/^Done\./.test(String(data||""))?"Job marked complete. Thanks!":String(data||"Completed")); await loadAll(); renderAll();
   });
   return f;
 }
@@ -623,11 +654,11 @@ function detailView(j){
         el("button",{class:"icon","aria-label":"Close details",text:"✕",onclick:()=>{S.openJob=null; S.completing=null; renderCards();}}))),
     j.kind==="quote"?el("div",{class:"donebar"+(j.quoteSent?"":" warn"),text:j.quoteSent?"✓ Quote sent"+(j.quoteSentAt?" on "+new Date(j.quoteSentAt).toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"}):"")+".":"Quote visit. After the visit, send the quote and tick “Quote sent”. You'll get a reminder the day after if it isn't ticked."}):null,
     window.NOTES?NOTES.forJobBox(j):null,
-    j.done?el("div",{class:"donebar",text:"✓ Completed"+(j.completedAt?" on "+new Date(j.completedAt).toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"}):"")+(j.completedBy?" by "+pname(j.completedBy):"")+". It's been added to Accounts."}):null,
+    j.done?el("div",{class:"donebar",text:"✓ Completed"+(j.completedAt?" on "+new Date(j.completedAt).toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"}):"")+(j.completedBy?" by "+pname(j.completedBy):"")+(isOwner()?". It's been added to Accounts.":".")}):null,
     S.completing===j.id&&!j.done?completeForm(j):null,
     el("div",{class:"dcol"},
       el("dl",{class:"facts"},
-        j.kind==="quote"?null:el("dt",{text:"Quote"}), j.kind==="quote"?null:el("dd",{class:"dprice",text:j.price===null?"Not set":fmtPrice(j.price)}),
+        j.kind==="quote"||!isOwner()?null:el("dt",{text:"Quote"}), j.kind==="quote"||!isOwner()?null:el("dd",{class:"dprice",text:j.price===null?"Not set":fmtPrice(j.price)}),
         el("dt",{text:"Client"}), el("dd",{text:j.client||"Not set"}),
         el("dt",{text:"When"}), el("dd",{text:whenText(j)}),
         el("dt",{text:"Location"}), el("dd",{}, loc||"Not set", mapUrl?el("div",{},el("a",{href:mapUrl,target:"_blank",rel:"noopener",text:"Directions in Waze ↗"})):null),

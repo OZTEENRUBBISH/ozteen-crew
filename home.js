@@ -48,7 +48,7 @@ function render(){
       el("div",{class:"nu-main"},
         el("div",{class:"minw0"}, el("h2",{text:next.title}),
           el("p",{class:"muted nm",text:[next.client, loc, next.crew.map(pname).join(", ")].filter(Boolean).join(" · ")})),
-        next.kind!=="quote"&&next.price!=null?el("span",{class:"nu-price",text:fmtPrice(next.price)}):null),
+        isOwner()&&next.kind!=="quote"&&next.price!=null?el("span",{class:"nu-price",text:fmtPrice(next.price)}):null),
       window.NOTES&&NOTES.openFor(next.client,next.id).length?el("div",{class:"nu-note"},"Note: "+NOTES.openFor(next.client,next.id)[0].body):null,
       el("div",{class:"btnrow"},
         next.kind==="quote"
@@ -75,9 +75,9 @@ function render(){
   const tl=[];
   todays.forEach(j=>tl.push({t:j.time||"99", node:row(j.service, qLabel(j),
     [j.time?fmtTime(j.time):"Time TBC", j.client, j.suburb].filter(Boolean).join(" · "),
-    j.done?"✓":(j.kind==="quote"?(j.quoteSent?"✓ sent":"quote"):(j.price!=null?fmtPrice(j.price):"")), ()=>openDetails(j.id), j.done||(j.kind==="quote"&&j.quoteSent)?"isdone":"")}));
+    j.done?"✓":(j.kind==="quote"?(j.quoteSent?"✓ sent":"quote"):(isOwner()&&j.price!=null?fmtPrice(j.price):"")), ()=>openDetails(j.id), j.done||(j.kind==="quote"&&j.quoteSent)?"isdone":"")}));
   maintToday.forEach(v=>tl.push({t:v.time?String(v.time).slice(0,5):"99", node:row(v.plan.service, v.plan.client_name+" (maintenance)",
-    [v.time?fmtTime(String(v.time).slice(0,5)):null, v.plan.suburb, "not booked yet"].filter(Boolean).join(" · "), v.plan.price!=null?fmtPrice(Number(v.plan.price)):"", ()=>MAINT.openVisit(v))}));
+    [v.time?fmtTime(String(v.time).slice(0,5)):null, v.plan.suburb, "not booked yet"].filter(Boolean).join(" · "), isOwner()&&v.plan.price!=null?fmtPrice(Number(v.plan.price)):"", ()=>MAINT.openVisit(v))}));
   tl.sort((a,b)=>a.t.localeCompare(b.t));
   grid.append(tile("timeline","Today", tl.length? el("div",{class:"tlist"}, tl.map(x=>x.node)) : el("p",{class:"muted nm",text:"Nothing on today."}),
     el("button",{type:"button",class:"linkbtn2",text:"Open calendar →",onclick:()=>show("jobs")})));
@@ -91,7 +91,7 @@ function render(){
   // Coming up
   const coming=upcomingMine.filter(j=>j.date>tk).slice(0,5);
   grid.append(tile("","Coming up", coming.length? el("div",{class:"tlist"}, coming.map(j=>row(j.service,qLabel(j),
-    [nice(j.date)+(j.time?" "+fmtTime(j.time):""), j.client].filter(Boolean).join(" · "), j.kind==="quote"?"":(j.price!=null?fmtPrice(j.price):""), ()=>openDetails(j.id), j.crew.length?"":"nocrew"))) : el("p",{class:"muted nm",text:"Nothing booked yet."})));
+    [nice(j.date)+(j.time?" "+fmtTime(j.time):""), j.client].filter(Boolean).join(" · "), j.kind==="quote"?"":(isOwner()&&j.price!=null?fmtPrice(j.price):""), ()=>openDetails(j.id), j.crew.length?"":"nocrew"))) : el("p",{class:"muted nm",text:"Nothing booked yet."})));
 
   // Crew today
   const ids=activeIds().sort((a,b)=>pname(a).localeCompare(pname(b)));

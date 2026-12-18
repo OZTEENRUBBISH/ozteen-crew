@@ -14,12 +14,15 @@ const tolerance = p => p.every_unit==="month" ? 5 : (p.every_n===1 ? 1 : 3);   /
 const canEdit = () => isOwner();
 
 async function load(){
-  const [p,v]=await Promise.all([
+  const [p,v,pp]=await Promise.all([
     sb.from("maint_plans").select("*").order("client_name"),
     sb.from("maint_visits").select("*"),
+    sb.from("maint_plan_prices").select("plan_id,price"),   // owners only: crew get no rows
   ]);
   if(p.error){ M.missing=/does not exist|schema cache/i.test(p.error.message); M.plans=[]; M.visits=[]; return; }
-  M.missing=false; M.plans=p.data||[]; M.visits=v.data||[];
+  const prices={}; if(!pp.error) (pp.data||[]).forEach(x=>prices[x.plan_id]=x.price);
+  M.missing=false; M.visits=v.data||[];
+  M.plans=(p.data||[]).map(r=>({...r, price: !isOwner() ? null : (prices[r.id]!==undefined ? prices[r.id] : r.price)}));
 }
 
 /* ---------- working out the visits ---------- */
@@ -145,7 +148,7 @@ function visitSheet(v){
   const p=v.plan, loc=[p.address,p.suburb].filter(Boolean).join(", ");
   const items=[
     el("div",{class:"vs-info"},
-      el("b",{text:p.client_name}), el("span",{text:p.title+" · "+freqText(p)+(p.price!=null?" · "+fmtPrice(Number(p.price)):"")}),
+      el("b",{text:p.client_name}), el("span",{text:p.title+" · "+freqText(p)+(isOwner()&&p.price!=null?" · "+fmtPrice(Number(p.price)):"")}),
       el("span",{class:"muted",text:shortDay(v.date)+(v.time?" · "+fmtTime(String(v.time).slice(0,5)):"")+(v.moved?" (normally "+shortDay(v.due)+")":"")}),
       loc?el("a",{class:"btn ghost small",href:wazeUrl(loc),target:"_blank",rel:"noopener",text:"Directions in Waze"}):null)];
   if(canEdit() && v.status!=="done"){
@@ -217,6 +220,7 @@ function planForm(){
     busy($("#mp-save"),true,"Saving…");
     const res = isNew ? await sb.from("maint_plans").insert({...row, created_by:S.uid}) : await sb.from("maint_plans").update(row).eq("id",p.id);
     if(res.error){ busy($("#mp-save"),false,"Save"); return toast("Couldn't save: "+res.error.message); }
+    if(!isNew && row.price===null) await sb.from("maint_plan_prices").delete().eq("plan_id",p.id);
     toast(isNew?"Maintenance client added":"Saved"); M.editPlan=null; await load(); render();
   });
   return f;
@@ -227,7 +231,7 @@ function visitCard(v){
   const p=v.plan;
   const card=el("button",{type:"button",class:"mvisit s-"+p.service+" st-"+v.status+(v.moved?" moved":""),draggable:canEdit()&&v.status!=="done"?"true":"false",
     "aria-label":p.client_name+", "+shortDay(v.date), onclick:()=>visitSheet(v)},
-    el("span",{class:"mv-top"}, el("b",{text:p.client_name}), p.price!=null?el("span",{class:"mv-price",text:fmtPrice(Number(p.price))}):null),
+    el("span",{class:"mv-top"}, el("b",{text:p.client_name}), isOwner()&&p.price!=null?el("span",{class:"mv-price",text:fmtPrice(Number(p.price))}):null),
     el("span",{class:"mv-sub",text:[v.time?fmtTime(String(v.time).slice(0,5)):null, p.suburb].filter(Boolean).join(" · ")||p.title}),
     el("span",{class:"mv-tags"},
       v.status==="booked"?el("span",{class:"mtag ok",text:"Booked"}):null,
@@ -302,7 +306,7 @@ function render(){
     plans.length? plans.map(p=>{ const nv=p.active?nextVisit(p):null;
       return el("div",{class:"mplan"+(p.active?"":" paused")},
         el("span",{class:"dot s-"+p.service,"aria-hidden":"true"}),
-        el("div",{class:"mp-main"}, el("b",{text:p.client_name}), el("small",{text:[p.title, freqText(p), p.suburb, p.price!=null?fmtPrice(Number(p.price))+"/visit":null].filter(Boolean).join(" · ")})),
+        el("div",{class:"mp-main"}, el("b",{text:p.client_name}), el("small",{text:[p.title, freqText(p), p.suburb, isOwner()&&p.price!=null?fmtPrice(Number(p.price))+"/visit":null].filter(Boolean).join(" · ")})),
         el("span",{class:"mp-next",text:p.active?(nv?"Next: "+shortDay(nv.date):"No visits"):"Paused"}),
         canEdit()?el("div",{class:"btnrow"},
           el("button",{type:"button",class:"btn ghost small",text:"+ Visit",title:"Add an extra visit",onclick:()=>addExtra(p)}),

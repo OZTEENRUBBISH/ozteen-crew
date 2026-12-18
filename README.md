@@ -12,6 +12,7 @@ What's in this folder:
 | `setup.sql` | Creates the database, security rules and photo storage (step 1.2) |
 | `setup-business.sql` | Adds clients & leads, accounts and quotes (owners only). Run once after `setup.sql` |
 | `business.js` | The Clients & leads, Accounts and Quotes tabs |
+| `setup-v3-crew-privacy.sql` | Crew can't see money: job and maintenance prices move to owner-only tables, and crew complete jobs without entering or seeing any amounts. Run once after `setup-v2.sql` |
 
 ---
 

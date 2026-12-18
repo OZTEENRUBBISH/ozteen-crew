@@ -112,6 +112,7 @@ function shareGuide(){
       el("li",{}, "Open the copy and ", el("b",{text:"delete your key"}), " from the Text action, so the box is empty. Never share a shortcut with your own key in it."),
       el("li",{}, "Tap the shortcut's name at the top → ", el("b",{text:"Details"}), " → ", el("b",{text:"Setup"}), " → ", el("b",{text:"Add Question"}), ", choose the empty Text, and set the question to “Paste your Siri key from crew.ozteen.com”.",
         el("span",{class:"sub",text:"Menu names move around between iOS versions. If you can't see Setup, look for Import Questions in the shortcut's settings."})),
+      el("li",{}, "For “Complete OzTeen job”, also delete the Price, Tip, Other and Cash questions from the copy. Crew don't see or enter money: whatever they say there is ignored and Siri never reads amounts back to them."),
       el("li",{}, "Tap ", el("b",{text:"Share"}), " → ", el("b",{text:"Copy iCloud Link"}), ", paste the link into the box above and click Save. Then you can delete the copy."),
       el("li",{}, "Crew open this page on their iPhone, make their own key, tap ", el("b",{text:"Add to iPhone"}), " and paste the key when asked. Nick does the same for both shortcuts.")));
 }
@@ -130,7 +131,7 @@ function render(){
   box.append(el("div",{class:"card"},
     el("h3",{text:"Talk to the crew board"}),
     el("p",{class:"muted",style:"margin:0",text:owner
-      ?"Add jobs and complete them by voice, without opening the website. Completing a job asks for tip fees, other costs and cash, then adds it to Accounts."
+      ?"Add jobs and complete them by voice, without opening the website. When you complete a job it asks for tip fees, other costs and cash, then adds it to Accounts. When crew complete one, no money is asked or read out; check it in Accounts."
       :"Complete your jobs by voice, without opening the website. Siri asks a few quick questions and marks the job done."}),
     el("div",{class:"say"}, owner?el("span",{text:"“Hey Siri, New OzTeen job”"}):null, el("span",{text:"“Hey Siri, Complete OzTeen job”"})),
     el("p",{class:"hint",style:"margin:10px 0 0",text:"iPhone only (uses Apple's Shortcuts app)."})));
