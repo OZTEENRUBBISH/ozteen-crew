@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="OzTeen Crew">
-<link rel="stylesheet" href="styles.css?v=20261224d">
+<link rel="stylesheet" href="styles.css?v=20261225a">
 </head>
 <body>
 
@@ -229,10 +229,12 @@
     <div class="availhead">
       <div>
         <h2>2027 Maintenance Raffle</h2>
-        <p class="muted nm">Entries from ozteen.com. Entries close 31 Jan 2027, draw from 1 Feb 2027. Only owners see this.</p>
+        <p class="muted nm">Entries from ozteen.com and the Facebook/Instagram ad. Entries close 31 Jan 2027, draw from 1 Feb 2027. Only owners see this.</p>
       </div>
       <div class="btnrow">
         <button class="btn ghost" type="button" id="raffleRefresh">Refresh</button>
+        <button class="btn ghost" type="button" id="raffleImport" title="Choose the leads file downloaded from Meta (Ads Manager > raffle ad > Leads, or Business Suite > Leads Center)">Import from Facebook</button>
+        <input type="file" id="raffleFile" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" hidden>
         <button class="btn ghost" type="button" id="raffleCsv">Export CSV</button>
         <button class="btn" type="button" id="raffleDraw">Draw winner</button>
       </div>
@@ -316,7 +318,7 @@
 <script src="notes.js?v=20261218"></script>
 <script src="maint.js?v=20261218"></script>
 <script src="home.js?v=20261224"></script>
-<script src="raffle.js?v=20261224c"></script>
+<script src="raffle.js?v=20261225a"></script>
 <script src="push.js?v=20261218"></script>
 </body>
 </html>

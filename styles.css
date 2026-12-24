@@ -669,3 +669,6 @@ table th{color:var(--muted)}
 .rwrow small{color:var(--muted)}
 .rtable .rdel{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
 .rtable .rdel[data-armed]{width:auto;padding:0 10px;color:var(--danger);font-size:12px;font-weight:800}
+.rsrc{display:inline-block;margin-left:8px;border:1px solid var(--line2);color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.04em;border-radius:6px;padding:1px 5px;vertical-align:middle}
+.rimport{background:var(--surface);border:1px solid var(--line);border-left:4px solid #c9a050;border-radius:var(--r);padding:14px 16px;margin-bottom:14px;display:grid;gap:8px}
+.rimport p{margin:0}
