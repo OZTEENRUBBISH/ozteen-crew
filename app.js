@@ -170,7 +170,7 @@ async function loadAll(){
 let reloadT=null;
 function scheduleReload(){ clearTimeout(reloadT); reloadT=setTimeout(async()=>{ await loadAll(); renderAll(); refreshBell(); },400); }
 const OWNER_TABS = ["admin","clients","accounts","quotes"];
-const LABELS = {home:"Home",jobs:"Calendar",up:"Jobs",maint:"Maintenance",notes:"Notes",avail:"My availability",team:"Team availability",clients:"Clients & leads",accounts:"Accounts",quotes:"Quotes",admin:"People & access",siri:"Siri"};
+const LABELS = {home:"Home",jobs:"Calendar",up:"Jobs",maint:"Maintenance",notes:"Notes",avail:"My availability",team:"Team availability",clients:"Clients & leads",accounts:"Accounts",quotes:"Quotes",admin:"People & access",raffle:"2027 Maintenance Raffle",siri:"Siri"};
 
 async function startApp(){
   if(S.started) return; S.started=true;
@@ -233,6 +233,7 @@ function show(v){
   if(v==="home" && window.HOME && S.started) HOME.render();
   if(window.BIZ && BIZ.onShow) BIZ.onShow(v);
   if(window.MAINT && MAINT.onShow) MAINT.onShow(v);
+  if(window.RAFFLE && RAFFLE.onShow) RAFFLE.onShow(v);
 }
 
 /* ---------------- sheets: More, New, Me, Reminders ---------------- */
@@ -256,6 +257,7 @@ $("#moreBtn").addEventListener("click",()=>{
     isOwner()?sheetItem("Clients & leads",null,go("clients"),"clients"):null,
     isOwner()?sheetItem("Accounts",null,go("accounts"),"accounts"):null,
     isOwner()?sheetItem("Quotes","Build and send quotes",go("quotes"),"quotes"):null,
+    isOwner()?sheetItem("2027 Maintenance Raffle","Entries from the website",go("raffle"),"raffle"):null,
     isOwner()?sheetItem("People & access",null,go("admin"),"admin"):null,
     sheetItem("Siri",null,go("siri"),"siri")]);
 });

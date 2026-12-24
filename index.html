@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="OzTeen Crew">
-<link rel="stylesheet" href="styles.css?v=20261218">
+<link rel="stylesheet" href="styles.css?v=20261224">
 </head>
 <body>
 
@@ -97,6 +97,7 @@
     <button type="button" class="navbtn" data-v="clients" data-owner hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M8 17c.8-1.8 2.2-2.7 4-2.7s3.2.9 4 2.7"/></svg><span>Clients</span></button>
     <button type="button" class="navbtn" data-v="accounts" data-owner hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg><span>Accounts</span></button>
     <button type="button" class="navbtn" data-v="quotes" data-owner hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>Quotes</span></button>
+    <button type="button" class="navbtn" data-v="raffle" data-owner hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7zm0 0c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z"/></svg><span>Raffle</span></button>
     <button type="button" class="navbtn" data-v="admin" data-owner hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>People</span></button>
     <div class="rail-sep"></div>
     <button type="button" class="navbtn" data-v="siri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Siri</span></button>
@@ -223,6 +224,22 @@
     <div class="rows" id="clientList"></div>
   </section>
 
+  <!-- ===== Owners only: 2027 Maintenance Raffle ===== -->
+  <section id="v-raffle" hidden>
+    <div class="availhead">
+      <div>
+        <h2>2027 Maintenance Raffle</h2>
+        <p class="muted nm">Entries from ozteen.com. Entries close 31 Jan 2027, draw from 1 Feb 2027. Only owners see this.</p>
+      </div>
+      <div class="btnrow">
+        <button class="btn ghost" type="button" id="raffleRefresh">Refresh</button>
+        <button class="btn ghost" type="button" id="raffleCsv">Export CSV</button>
+        <button class="btn" type="button" id="raffleDraw">Draw winner</button>
+      </div>
+    </div>
+    <div id="raffleBody"><p class="muted">Loading…</p></div>
+  </section>
+
   <!-- ===== Owners only: accounts ===== -->
   <section id="v-accounts" hidden>
     <div class="availhead">
@@ -293,12 +310,13 @@
 
 <script src="config.js?v=20261218"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=20261218"></script>
+<script src="app.js?v=20261224"></script>
 <script src="business.js?v=20261218"></script>
 <script src="siri.js?v=20261218"></script>
 <script src="notes.js?v=20261218"></script>
 <script src="maint.js?v=20261218"></script>
 <script src="home.js?v=20261218"></script>
+<script src="raffle.js?v=20261224"></script>
 <script src="push.js?v=20261218"></script>
 </body>
 </html>

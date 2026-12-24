@@ -13,6 +13,7 @@ What's in this folder:
 | `setup-business.sql` | Adds clients & leads, accounts and quotes (owners only). Run once after `setup.sql` |
 | `business.js` | The Clients & leads, Accounts and Quotes tabs |
 | `setup-v3-crew-privacy.sql` | Crew can't see money: job and maintenance prices move to owner-only tables, and crew complete jobs without entering or seeing any amounts. Run once after `setup-v2.sql` |
+| `setup-v4-raffle.sql` | 2027 Maintenance Raffle: a private list of entries from the ozteen.com raffle form. The website can only add entries; only owners can see them (Raffle page), and the winner is drawn there from 1 Feb 2027 |
 
 ---
 

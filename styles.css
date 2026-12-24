@@ -656,3 +656,14 @@ table th{color:var(--muted)}
 .empty{border:1px dashed var(--line2);border-radius:var(--r);background:transparent}
 .toast{border-radius:12px;background:var(--ink);color:#0A0A0B;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 @media (max-width:899px){.toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
+
+/* raffle entries */
+.rtable{min-width:820px}
+.rtable a{color:inherit}
+.rbadge{display:inline-block;margin-left:8px;background:var(--gold,#c9a050);color:#0c0c0d;font-size:11px;font-weight:800;border-radius:99px;padding:2px 8px;vertical-align:middle}
+.rwinrow td{background:rgba(201,160,80,.12)}
+.rwin{background:var(--surface);border:1px solid var(--line);border-left:4px solid #c9a050;border-radius:var(--r);padding:14px 16px;margin-bottom:14px;display:grid;gap:8px}
+.rwrow{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline}
+.rwname{font-weight:800}
+.rwrow a{color:inherit}
+.rwrow small{color:var(--muted)}
