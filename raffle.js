@@ -50,7 +50,7 @@ function render(){
   const search=el("input",{type:"search",placeholder:"Search name, phone, email, suburb…","aria-label":"Search raffle entries",value:R.q,
     oninput:e=>{ R.q=e.target.value; const pos=e.target.selectionStart; render(); const s=$("#raffleBody input[type=search]"); if(s){ s.focus(); s.setSelectionRange(pos,pos); } }});
 
-  const head=el("tr",{}, ["#","Entered","Name","Phone","Email","Suburb","After Feb","Contacted"].map(h=>el("th",{text:h})));
+  const head=el("tr",{}, ["#","Entered","Name","Phone","Email","Suburb","After Feb","Contacted",""].map(h=>el("th",{text:h})));
   const body=rows.map(r=>el("tr",{class:r.winner?"rwinrow":null},
     el("td",{class:"mono",text:String(r.id)}),
     el("td",{class:"nowrap",text:when(r.created_at)}),
@@ -59,7 +59,9 @@ function render(){
     el("td",{}, el("a",{href:"mailto:"+r.email,text:r.email})),
     el("td",{text:r.suburb}),
     el("td",{class:"nowrap",text:r.how_often||"—"}),
-    el("td",{class:"c"}, el("input",{type:"checkbox",checked:r.contacted,"aria-label":"Contacted "+r.name,onchange:e=>setContacted(r,e.target.checked,e.target)}))));
+    el("td",{class:"c"}, el("input",{type:"checkbox",checked:r.contacted,"aria-label":"Contacted "+r.name,onchange:e=>setContacted(r,e.target.checked,e.target)})),
+    el("td",{class:"c"}, el("button",{type:"button",class:"binbtn rdel","aria-label":"Delete "+r.name+" from the list",title:"Delete",onclick:e=>confirmTwice(e.currentTarget,()=>removeEntry(r,e.currentTarget))},
+      svgIcon('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',18)))));
   const table=rows.length
     ? el("div",{class:"tscroll"}, el("table",{class:"ledger rtable"}, el("thead",{},head), el("tbody",{},body)))
     : el("div",{class:"empty",text:all.length?"No entries match.":"No entries yet. They'll appear here as people enter on ozteen.com."});
@@ -73,6 +75,13 @@ async function setContacted(r, on, box){
   box.disabled=false;
   if(error){ box.checked=!on; return toast("Couldn't save: "+error.message); }
   r.contacted=on;
+}
+
+async function removeEntry(r, btn){
+  btn.disabled=true;
+  const {data,error}=await sb.from("raffle_entries").delete().eq("id",r.id).select("id");
+  if(error||!data||!data.length){ btn.disabled=false; return toast("Couldn't delete: "+(error?error.message:"not allowed")); }
+  R.rows=R.rows.filter(x=>x.id!==r.id); render(); toast(r.name+" deleted from the list");
 }
 
 async function draw(btn){

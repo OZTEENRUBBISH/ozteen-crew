@@ -667,3 +667,5 @@ table th{color:var(--muted)}
 .rwname{font-weight:800}
 .rwrow a{color:inherit}
 .rwrow small{color:var(--muted)}
+.rtable .rdel{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.rtable .rdel[data-armed]{width:auto;padding:0 10px;color:var(--danger);font-size:12px;font-weight:800}
