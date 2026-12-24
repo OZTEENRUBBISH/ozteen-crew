@@ -29,14 +29,14 @@ function render(){
   const weekAgo=Date.now()-7*864e5;
   const winners=all.filter(r=>r.winner).sort((a,b)=>new Date(a.drawn_at)-new Date(b.drawn_at));
   const subs={}; all.forEach(r=>subs[r.suburb]=(subs[r.suburb]||0)+1);
-  const top=Object.entries(subs).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([s,n])=>s+" "+n).join(" · ");
+  const top=Object.entries(subs).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([s,n])=>s+" "+n).join(", ");
 
   const tiles=el("div",{class:"tiles rtiles"},
     tile("Entries", all.length, all.length?"Newest "+when(all[0].created_at):"None yet"),
     tile("Want regular care", all.filter(regular).length, "Weekly, fortnightly or monthly"),
     tile("Fortnightly", all.filter(r=>r.how_often==="Fortnightly").length),
     tile("Monthly", all.filter(r=>r.how_often==="Monthly").length),
-    tile("This week", all.filter(r=>new Date(r.created_at)>weekAgo).length, top||null));
+    tile("This week", all.filter(r=>new Date(r.created_at)>weekAgo).length));
 
   const winBox = winners.length ? el("div",{class:"rwin"},
     el("b",{text:winners.length>1?"Winners drawn (latest last)":"Winner"}),
@@ -64,7 +64,7 @@ function render(){
     ? el("div",{class:"tscroll"}, el("table",{class:"ledger rtable"}, el("thead",{},head), el("tbody",{},body)))
     : el("div",{class:"empty",text:all.length?"No entries match.":"No entries yet. They'll appear here as people enter on ozteen.com."});
 
-  box.replaceChildren(tiles, winBox, el("div",{class:"toolbar"}, search, howSel, el("span",{class:"muted nm",text:rows.length+" shown"})), table);
+  box.replaceChildren(...[tiles, winBox, el("div",{class:"toolbar"}, search, howSel, el("span",{class:"muted nm",text:rows.length+" shown"+(top?" · Top suburbs: "+top:"")})), table].filter(Boolean));
 }
 
 async function setContacted(r, on, box){
