@@ -64,9 +64,9 @@ function render(){
   // Owner: money
   if(isOwner() && window.BIZ && BIZ.monthStats){
     const m=BIZ.monthStats();
-    grid.append(tile("money","Profit · "+MONTHS[today().getMonth()],
-      el("b",{class:"bignum",text:fmtPrice(m.profit)||"$0"}),
-      el("small",{class:"muted",text:m.jobs+" job"+(m.jobs===1?"":"s")+" done · "+(fmtPrice(m.revenue)||"$0")+" revenue"}),
+    grid.append(tile("money","Revenue · "+MONTHS[today().getMonth()],
+      el("b",{class:"bignum",text:fmtPrice(m.revenue)||"$0"}),
+      el("small",{class:"muted",text:"Profit "+(fmtPrice(m.profit)||"$0")+" · "+m.jobs+" job"+(m.jobs===1?"":"s")+" done"}),
       el("div",{class:"bars","aria-hidden":"true"}, m.weeks.map((w,i)=>el("span",{style:"height:"+Math.max(6,Math.round(w/Math.max(1,...m.weeks)*100))+"%",class:i===m.weeks.length-1?"on":""}))),
       el("small",{class:"faint",text:"Profit by week, last "+m.weeks.length+" weeks"})));
   }

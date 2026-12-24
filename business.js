@@ -190,9 +190,9 @@ function renderTiles(){
     const [a,b]=periodRange(p), t=sumRows(base.filter(r=>r.job_date>=a&&r.job_date<=b));
     return el("div",{class:"tile"+(p==="all"?" total":"")},
       el("span",{class:"tl",text:label}),
-      el("b",{class:"tv"+(t.profit<0?" neg":""),text:money(t.profit,0)}),
-      el("span",{class:"ts",text:"profit · "+t.n+" job"+(t.n===1?"":"s")}),
-      el("span",{class:"ts",text:"Revenue "+money(t.rev,0)}),
+      el("b",{class:"tv",text:money(t.rev,0)}),
+      el("span",{class:"ts",text:"revenue · "+t.n+" job"+(t.n===1?"":"s")}),
+      el("span",{class:"ts"+(t.profit<0?" neg":""),text:"Profit "+money(t.profit,0)}),
       el("span",{class:"ts",text:"Cash "+money(t.cash,0)+" · Other "+money(t.rev-t.cash,0)}),
       p!=="all"?el("span",{class:"td",text:shortDate(a)+" – "+shortDate(b)}):el("span",{class:"td",text:base.length?"Since "+shortDate(base.map(r=>r.job_date).sort()[0]):"No jobs yet"}));
   }));

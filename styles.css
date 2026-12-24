@@ -277,14 +277,14 @@ tr.cnt td{font-weight:700;color:var(--ink)}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:2px;min-width:0}
 .tile.total{background:var(--raised);border-color:var(--line2)}
 .tile .tl{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
-.tile .tv{font-size:26px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--green);margin-top:4px}
+.tile .tv{font-size:26px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink);margin-top:4px}
 .tile .tv.neg,.neg{color:var(--danger)!important}
 .tile .ts{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .tile .td{font-size:11px;color:var(--muted);font-family:var(--f-mono);margin-top:6px;opacity:.85}
 .grid4.money{align-items:end}
 .profitbox{display:flex;flex-direction:column;gap:4px}
 .profitbox span{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
-.profit{font-size:22px;font-weight:800;color:var(--green);font-variant-numeric:tabular-nums;padding:6px 0}
+.profit{font-size:22px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;padding:6px 0}
 .cashtoggle{flex-direction:row;align-items:center;gap:10px;align-self:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 14px;text-transform:none;letter-spacing:0;font-size:15px;color:var(--ink);font-weight:700;cursor:pointer;background:var(--bg)}
 .cashtoggle input{width:22px;height:22px;accent-color:var(--green)}
 .cashtoggle:has(input:checked){border-color:var(--green);background:var(--green-soft)}
@@ -409,19 +409,19 @@ input.ro{background:var(--off);color:var(--muted)}
 .svcpill{display:inline-block;font-size:11px;font-weight:800;border-radius:20px;padding:3px 9px;white-space:nowrap;color:#0A0A0B}
 .sp-Rubbish{background:var(--rub)} .sp-Gardens{background:var(--gar)} .sp-Pressure{background:var(--pw)} .sp-Other{background:var(--muted)}
 .tilenote{margin:0 0 8px;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
-.tilenote.on{color:var(--green)}
+.tilenote.on{color:var(--ink)}
 table.ledger{min-width:1020px}
 
 /* quote price on jobs */
 .job .t{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-.jprice{font-size:15px;font-weight:800;color:var(--green);font-variant-numeric:tabular-nums;white-space:nowrap}
+.jprice{font-size:15px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
 .meta.strong{color:var(--ink);font-weight:700}
 .cline{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .cline .ct{min-width:0}
-.cprice{font-size:18px;font-weight:800;color:var(--green);font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.01em}
+.cprice{font-size:18px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.01em}
 .cprice.none{font-size:12px;font-weight:700;color:var(--muted)}
 .cclient{font-size:14px;font-weight:700;color:var(--ink);margin-top:-6px}
-.dprice{font-size:20px;font-weight:800!important;color:var(--green)}
+.dprice{font-size:20px;font-weight:800!important;color:var(--ink)}
 .row2>*{min-width:0}
 .row2 input{min-width:0}
 
@@ -497,10 +497,10 @@ h2.small{font-size:17px}
 .nu-price{font-size:30px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .nu-note{background:var(--amber-soft);color:var(--amber);border-radius:10px;padding:9px 12px;font-size:14px;font-weight:600}
 .svcbadge{font-size:11px;font-weight:700;border-radius:999px;padding:4px 10px;color:#0A0A0B;white-space:nowrap}
-.money .bignum{font-size:32px;font-weight:800;letter-spacing:-.02em;color:var(--green);font-variant-numeric:tabular-nums}
+.money .bignum{font-size:32px;font-weight:800;letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}
 .bars{display:flex;align-items:flex-end;gap:6px;height:56px;margin-top:6px}
-.bars span{flex:1;background:#1E2C24;border-radius:4px;min-height:4px}
-.bars span.on{background:var(--green)}
+.bars span{flex:1;background:#26262B;border-radius:4px;min-height:4px}
+.bars span.on{background:var(--muted)}
 .tlist{display:flex;flex-direction:column}
 .trow{display:flex;align-items:center;gap:12px;padding:10px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);text-align:left;width:100%;font:inherit;min-height:48px}
 .tlist>.trow:first-child{border-top:0}
