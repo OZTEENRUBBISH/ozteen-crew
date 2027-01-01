@@ -19,7 +19,9 @@ const T={ f:null, step:0, home:true, sending:false, waiting:0, near:null, quotes
 /* ---- the lock ---- */
 const lockData=()=>{ try{ return JSON.parse(localStorage.getItem(LOCK)); }catch(e){ return null; } };
 const locked=()=>!!lockData();
-async function hash(code,salt){ const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+":"+code)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
+async function hash(code,salt){
+  if(!crypto.subtle){ let h=5381; for(const ch of salt+":"+code) h=(h*33+ch.charCodeAt(0))>>>0; return "x"+h; }   // page opened without https
+  const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+":"+code)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
 function keypad(title,done,cancel){
   let code="";
   const dots=el("div",{class:"pdots","aria-live":"polite"}), msg=el("p",{class:"muted nm"});
@@ -129,7 +131,9 @@ function markUp(i){
 }
 
 /* ---- the screens ---- */
-const blank=()=>({id:crypto.randomUUID(), address:"", lat:null, lng:null, result:null, services:[], items:[], size:"", when:"", how_often:"", access:[], callback:[], photos:[], sketch:null, name:"", phone:"", email:"", contact:"Text", consent:false, signature:null});
+// crypto.randomUUID only exists on a secure (https) page with a recent iPad, so don't rely on it
+const newId=()=>crypto.randomUUID?crypto.randomUUID():"10000000-1000-4000-8000-100000000000".replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
+const blank=()=>({id:newId(), address:"", lat:null, lng:null, result:null, services:[], items:[], size:"", when:"", how_often:"", access:[], callback:[], photos:[], sketch:null, name:"", phone:"", email:"", contact:"Text", consent:false, signature:null});
 function go(step){ T.step=step; T.home=false; saveDraft(); render(); window.scrollTo({top:0}); }
 function chips(list,isOn,tap){ return el("div",{class:"chips"}, list.map(v=>el("button",{type:"button",class:"chipt","aria-pressed":isOn(v)?"true":"false",text:v,onclick:()=>{ tap(v); saveDraft(); render(); }}))); }
 const toggle=(arr,v)=>{ const i=arr.indexOf(v); i<0?arr.push(v):arr.splice(i,1); };
