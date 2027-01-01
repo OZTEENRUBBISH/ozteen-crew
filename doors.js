@@ -4,7 +4,10 @@
 const BOUNDS=[[-33.85,151.14],[-33.55,151.36]];
 const ST={ no:{label:"Not interested",mark:"✕"}, maybe:{label:"Follow up",mark:"?"}, quote:{label:"Wants a quote",mark:"✓"} };
 const QKEY="oz-doors-pending";
-const D={ rows:[], map:null, layer:null, me:null, ring:null, watch:null, follow:true, pos:null, sel:null, filter:null, missing:false };
+const NSW="https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Geocoded_Addressing_Theme/MapServer/1/query";
+const CREDIT='© <a href="https://www.spatial.nsw.gov.au" target="_blank" rel="noopener">State of New South Wales (Spatial Services)</a>';
+const HOUSE_ZOOM=18;
+const D={ rows:[], map:null, layer:null, me:null, ring:null, watch:null, follow:true, pos:null, sel:null, filter:null, missing:false, houses:[], got:null };
 const inside=(lat,lng)=>lat>=BOUNDS[0][0]&&lat<=BOUNDS[1][0]&&lng>=BOUNDS[0][1]&&lng<=BOUNDS[1][1];
 const uuid=()=>crypto.randomUUID?crypto.randomUUID():"10000000-1000-4000-8000-100000000000".replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
 const canEdit=r=>isOwner()||r.created_by===S.uid;
@@ -52,7 +55,7 @@ function draw(){
   D.rows.filter(r=>!D.filter||r.status===D.filter).forEach(r=>
     L.marker([r.lat,r.lng],{icon:icon(r), title:ST[r.status].label+(r.address?" · "+r.address:"")})
       .on("click",()=>open(r.id)).addTo(D.layer));
-  keys(); status();
+  keys(); status(); drawHouses();
 }
 function keys(){
   const box=$("#doorKeys"); box.replaceChildren();
@@ -65,6 +68,55 @@ function status(){
   s.hidden=!s.textContent;
 }
 
+/* ---- every house, from the NSW Government address database ---- */
+const nice_addr=a=>String(a||"").toLowerCase().replace(/(^|[\s\/'-])([a-z])/g,(m,p,c)=>p+c.toUpperCase()).replace(/(\d)([a-z])\b/g,(m,n,c)=>n+c.toUpperCase());
+const metres=(a,b,c,d)=>Math.hypot((a-c)*111000,(b-d)*92500);
+function toHouses(features){   // one dot per spot: units that share a point become one house
+  const spots=new Map();
+  for(const f of features){
+    const p=f.properties||{}, g=f.geometry; if(!g||!p.housenumber||!p.address) continue;
+    const [lng,lat]=g.coordinates, k=lat.toFixed(5)+","+lng.toFixed(5), h=spots.get(k);
+    if(!h) spots.set(k,{key:k,lat,lng,all:[p]}); else h.all.push(p);
+  }
+  return [...spots.values()].map(h=>{
+    const main=h.all.find(p=>!String(p.address).includes("/"))||h.all[0];
+    const num=String(main.housenumber).split("/").pop();
+    const text=h.all.length>1?String(main.address).replace(/^\S*\//,""):String(main.address);
+    return {key:h.key,lat:h.lat,lng:h.lng,num,address:nice_addr(text).slice(0,160)};
+  });
+}
+let asked=0;
+async function loadHouses(){
+  if(!D.map) return;
+  if(D.map.getZoom()<HOUSE_ZOOM){ D.houseLayer.clearLayers(); hint("Zoom in to see house numbers"); return; }
+  const view=D.map.getBounds();
+  if(D.got&&D.got.contains(view)) return drawHouses();
+  const want=view.pad(0.6), mine=++asked, found=[];
+  hint("Loading houses…");
+  try{
+    for(let offset=0;offset<6000;){
+      const q=new URLSearchParams({f:"geojson",where:"1=1",geometry:[want.getWest(),want.getSouth(),want.getEast(),want.getNorth()].join(","),
+        geometryType:"esriGeometryEnvelope",inSR:"4326",outSR:"4326",spatialRel:"esriSpatialRelIntersects",outFields:"address,housenumber",resultOffset:offset,resultRecordCount:2000});
+      const j=await (await fetch(NSW+"?"+q)).json(); if(mine!==asked) return;
+      if(j.error) throw new Error(j.error.message);
+      found.push(...(j.features||[])); offset+=(j.features||[]).length;
+      if(!(j.features||[]).length||!(j.exceededTransferLimit||(j.properties&&j.properties.exceededTransferLimit))) break;
+    }
+  }catch(e){ if(mine===asked) hint("Couldn't load house numbers. Move the map to try again."); return; }
+  D.houses=toHouses(found); D.got=want; drawHouses();
+}
+function drawHouses(){
+  if(!D.map) return;
+  D.houseLayer.clearLayers();
+  if(D.map.getZoom()<HOUSE_ZOOM) return;
+  hint("");
+  const view=D.map.getBounds().pad(0.15);
+  D.houses.filter(h=>view.contains([h.lat,h.lng])&&!D.rows.some(x=>x.address===h.address||metres(x.lat,x.lng,h.lat,h.lng)<6)).forEach(h=>
+    L.marker([h.lat,h.lng],{title:h.address,zIndexOffset:-1000,icon:L.divIcon({className:"",iconSize:[30,30],iconAnchor:[15,15],html:'<span class="dhouse">'+h.num.replace(/[^0-9A-Za-z-]/g,"")+'</span>'})})
+      .on("click",()=>start(h.lat,h.lng,h.address)).addTo(D.houseLayer));
+}
+function hint(t){ const h=$("#doorHint"); h.textContent=t; h.hidden=!t; }
+
 /* ---- the card at the bottom ---- */
 function close(){ D.sel=null; D.draft=null; $("#doorCard").hidden=true; if(D.tmp){ D.tmp.remove(); D.tmp=null; } draw(); }
 function card(...kids){ const c=$("#doorCard"); c.replaceChildren(...kids); c.hidden=false; }
@@ -72,15 +124,18 @@ const head=(t)=>el("div",{class:"dhead"}, el("b",{text:t}), el("button",{type:"b
 const choices=(cur,pick)=>el("div",{class:"dchoices"}, Object.entries(ST).map(([k,s])=>
   el("button",{type:"button",class:"d-"+k,"aria-pressed":cur===k?"true":"false",onclick:()=>pick(k)}, el("b",{text:s.mark}), el("span",{text:s.label}))));
 
-function start(lat,lng){
+function start(lat,lng,address){
   if(!inside(lat,lng)){ toast("That spot is outside the Northern Beaches."); return; }
   close();
   D.tmp=L.marker([lat,lng],{interactive:false,icon:L.divIcon({className:"",iconSize:[30,30],iconAnchor:[15,15],html:'<span class="dpin d-new on">+</span>'})}).addTo(D.map);
   reveal(lat,lng);
-  card(head("How did this house go?"), choices(null,k=>{
-    const now=new Date().toISOString(), r={id:uuid(),lat,lng,status:k,address:"",note:"",created_by:S.uid,created_at:now,updated_at:now};
-    D.rows.push(r); enqueue(r.id,{add:true,row:r}); open(r.id); lookUp(r);
+  card(head(address||"How did this house go?"), choices(null,k=>{
+    const now=new Date().toISOString(), r={id:uuid(),lat,lng,status:k,address:address||"",note:"",created_by:S.uid,created_at:now,updated_at:now};
+    D.rows.push(r); enqueue(r.id,{add:true,row:r});
     if(navigator.vibrate) navigator.vibrate(20);
+    if(k==="no"){ close(); toast("Marked not interested"+(address?": "+address.split(" ").slice(0,3).join(" "):"")); }   // straight on to the next house
+    else open(r.id);
+    if(!address) lookUp(r);
   }));
 }
 function save(r,change){
@@ -125,9 +180,18 @@ async function lookUp(r){   // fill in the street address from OpenStreetMap
 function build(){
   if(D.map) return;
   D.map=L.map("doorMap",{center:[-33.75,151.285],zoom:13,minZoom:11,maxZoom:20,maxBounds:BOUNDS,maxBoundsViscosity:1,zoomControl:false});
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:20,maxNativeZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(D.map);
+  const six=n=>L.tileLayer("https://maps.six.nsw.gov.au/arcgis/rest/services/public/"+n+"/MapServer/tile/{z}/{y}/{x}",{maxZoom:20,maxNativeZoom:19,attribution:CREDIT});
+  const street=six("NSW_Base_Map"), photo=six("NSW_Imagery");
+  street.addTo(D.map);
+  $("#doorSat").addEventListener("click",()=>{
+    const on=!D.map.hasLayer(photo);
+    D.map.addLayer(on?photo:street); D.map.removeLayer(on?street:photo);
+    $("#doorSat").textContent=on?"Street map":"Satellite";
+  });
   L.control.zoom({position:"topright"}).addTo(D.map);
+  D.houseLayer=L.layerGroup().addTo(D.map);
   D.layer=L.layerGroup().addTo(D.map);
+  D.map.on("moveend",loadHouses);
   D.map.on("click",e=>{
     if(D.sel||D.tmp){ close(); return; }
     if(D.map.getZoom()<17){ D.follow=false; followBtn(); D.map.setView(e.latlng,18); toast("Zoomed in. Now tap the house."); return; }
@@ -135,7 +199,9 @@ function build(){
   });
   D.map.on("dragstart",()=>{ D.follow=false; followBtn(); });
   $("#doorMe").addEventListener("click",()=>{ D.follow=true; followBtn(); if(D.pos) D.map.setView(D.pos,Math.max(D.map.getZoom(),18)); else { stopWatch(); watch(); toast("Finding you…"); } });
-  $("#doorHere").addEventListener("click",()=>{ if(!D.pos){ watch(); toast("Location isn't ready. Tap the house on the map instead."); return; } start(D.pos[0],D.pos[1]); });
+  $("#doorHere").addEventListener("click",()=>{ if(!D.pos){ watch(); toast("Location isn't ready. Tap the house on the map instead."); return; } const near=D.houses.map(h=>[metres(h.lat,h.lng,D.pos[0],D.pos[1]),h]).sort((a,b)=>a[0]-b[0])[0];
+    if(near&&near[0]<35){ const h=near[1], old=D.rows.find(x=>x.address===h.address); if(old) open(old.id); else start(h.lat,h.lng,h.address); }
+    else start(D.pos[0],D.pos[1]); });
 }
 function followBtn(){ $("#doorMe").setAttribute("aria-pressed",D.follow?"true":"false"); }
 function watch(){
@@ -157,6 +223,7 @@ window.DOORS={
     if(!S.started) return;
     if(!window.L){ toast("The map couldn't load. Check your signal."); return; }
     build(); D.follow=true; followBtn(); watch();
+    setTimeout(loadHouses,80);
     setTimeout(()=>{ D.map.invalidateSize(); flush().then(load); },50);
   },
   async start(){

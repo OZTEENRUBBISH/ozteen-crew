@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-title" content="OzTeen Crew">
 <link rel="stylesheet" href="styles.css?v=20270101b">
 <link rel="stylesheet" href="vendor/leaflet.css?v=1.9.4">
-<link rel="stylesheet" href="doors.css?v=1">
+<link rel="stylesheet" href="doors.css?v=3">
 </head>
 <body>
 
@@ -122,6 +122,8 @@
     <p id="doorStatus" role="status" hidden></p>
     <div class="doorwrap">
       <div id="doorMap" aria-label="Map of the Northern Beaches"></div>
+      <button type="button" id="doorSat" class="dtop">Satellite</button>
+      <div id="doorHint" role="status" hidden></div>
       <div class="dbar"><button type="button" class="btn" id="doorHere">Log where I'm standing</button><button type="button" class="btn" id="doorMe" aria-pressed="true">Find me</button></div>
       <div id="doorCard" hidden></div>
     </div>
@@ -328,7 +330,7 @@
 <script src="config.js?v=20261218"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="vendor/leaflet.js?v=1.9.4"></script>
-<script src="doors.js?v=1"></script>
+<script src="doors.js?v=2"></script>
 <script src="app.js?v=20270101c"></script>
 <script src="business.js?v=20261224"></script>
 <script src="siri.js?v=20261218"></script>
