@@ -170,7 +170,7 @@ async function loadAll(){
 let reloadT=null;
 function scheduleReload(){ clearTimeout(reloadT); reloadT=setTimeout(async()=>{ await loadAll(); renderAll(); refreshBell(); },400); }
 const OWNER_TABS = ["admin","clients","accounts","quotes"];
-const LABELS = {home:"Home",jobs:"Calendar",up:"Jobs",maint:"Maintenance",notes:"Notes",avail:"My availability",team:"Team availability",clients:"Clients & leads",accounts:"Accounts",quotes:"Quotes",admin:"People & access",raffle:"2027 Maintenance Raffle",siri:"Siri"};
+const LABELS = {home:"Home",jobs:"Calendar",up:"Jobs",doors:"Door to Door",maint:"Maintenance",notes:"Notes",avail:"My availability",team:"Team availability",clients:"Clients & leads",accounts:"Accounts",quotes:"Quotes",admin:"People & access",raffle:"2027 Maintenance Raffle",siri:"Siri"};
 
 async function startApp(){
   if(S.started) return; S.started=true;
@@ -187,6 +187,7 @@ async function startApp(){
   if(window.NOTES) await NOTES.start();
   if(window.MAINT) await MAINT.start();
   if(window.SIRI) SIRI.start();
+  if(window.DOORS) await DOORS.start();
   if(window.PUSH) PUSH.start();
   $("#meBtn").textContent=initials(S.uid);
   renderAll(); refreshBell();
@@ -224,7 +225,7 @@ $$(".navbtn[data-v]").forEach(b=>b.addEventListener("click",()=>{ closeSheet(); 
 function show(v){
   if(!$("#v-"+v)) v="home";
   $$(".navbtn[data-v]").forEach(b=>{ if(b.dataset.v===v) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
-  const inBar=["home","jobs","up","maint"].includes(v);
+  const inBar=["home","jobs","up","doors","maint"].includes(v);
   $("#moreBtn") && ($("#moreBtn").toggleAttribute("aria-current", !inBar));
   $$("#app section[id^='v-']").forEach(x=>x.hidden = x.id!=="v-"+v);
   document.title=(LABELS[v]||"OzTeen")+" · OzTeen Crew";
@@ -234,6 +235,7 @@ function show(v){
   if(window.BIZ && BIZ.onShow) BIZ.onShow(v);
   if(window.MAINT && MAINT.onShow) MAINT.onShow(v);
   if(window.RAFFLE && RAFFLE.onShow) RAFFLE.onShow(v);
+  if(window.DOORS) DOORS.onShow(v);
 }
 
 /* ---------------- sheets: More, New, Me, Reminders ---------------- */
