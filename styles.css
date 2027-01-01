@@ -709,3 +709,7 @@ table.team .num.has{background:var(--green-soft);color:var(--green);border:1px s
 .week .seg button{min-height:40px;padding:6px 2px;font-size:13px;color:var(--ink);white-space:nowrap}
 .week .seg button[aria-pressed="true"].v-off{background:var(--danger);color:#200807}
 @media (max-width:560px){table.team td:first-child,table.team th:first-child{min-width:0;max-width:92px;padding-left:8px;font-size:12px}table.team .pp .av{display:none}.slot{min-width:42px;font-size:11px}}
+/* completed jobs with no photo: the logo in the service colour */
+.thumb.logo{background:var(--raised);box-shadow:inset 0 0 0 1px var(--line2)}
+.thumb.logo img.mark{position:absolute;left:15%;top:6%;width:70%;height:60%;object-fit:contain}
+.thumb.logo .svc{font-size:10px;letter-spacing:.04em;white-space:nowrap}

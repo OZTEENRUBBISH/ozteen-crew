@@ -582,7 +582,8 @@ function renderCards(){
     const ph=photosFor(j.id), open=S.openJob===j.id;
     box.append(el("button",{class:"card"+(open?" open":""),type:"button","aria-expanded":open?"true":"false",
       onclick:()=>{ S.openJob=open?null:j.id; renderCards(); if(!open) scrollToDetail(); }},
-      el("span",{class:"thumb",style:"--c:"+SC[j.service||"Rubbish"]},
+      el("span",{class:"thumb"+(j.done&&!(ph.length&&ph[0].url)?" logo":""),style:"--c:"+SC[j.service||"Rubbish"]},
+        j.done&&!(ph.length&&ph[0].url)?el("img",{class:"mark",src:"logo-done-"+(j.service||"Rubbish").toLowerCase()+".png",alt:""}):null,
         ph.length&&ph[0].url?el("img",{src:ph[0].url,alt:"",loading:"lazy"}):null,
         el("span",{class:"svc",text:SERVICES[j.service]||"Job"}),
         ph.length?el("span",{class:"count",text:ph.length+" photo"+(ph.length===1?"":"s")}):null),
