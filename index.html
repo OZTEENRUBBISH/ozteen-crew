@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-title" content="OzTeen Crew">
 <link rel="stylesheet" href="styles.css?v=20270101b">
 <link rel="stylesheet" href="vendor/leaflet.css?v=1.9.4">
-<link rel="stylesheet" href="doors.css?v=3">
+<link rel="stylesheet" href="doors.css?v=4">
 </head>
 <body>
 
@@ -118,14 +118,25 @@
   <section id="v-home" hidden><div id="homePage"></div></section>
 
   <section id="v-doors" hidden>
+    <div id="doorViews" role="group" aria-label="View"><button type="button" data-dv="map" aria-pressed="true">Map</button><button type="button" data-dv="graph" aria-pressed="false">Graph</button></div>
     <div id="doorKeys" aria-label="Door to Door pins"></div>
     <p id="doorStatus" role="status" hidden></p>
-    <div class="doorwrap">
+    <div class="doorwrap" id="doorMapPane">
       <div id="doorMap" aria-label="Map of the Northern Beaches"></div>
       <button type="button" id="doorSat" class="dtop">Satellite</button>
       <div id="doorHint" role="status" hidden></div>
       <div class="dbar"><button type="button" class="btn" id="doorHere">Log where I'm standing</button><button type="button" class="btn" id="doorMe" aria-pressed="true">Find me</button></div>
       <div id="doorCard" hidden></div>
+    </div>
+    <div id="doorGraph" hidden>
+      <p id="doorTotals" class="muted"></p>
+      <div class="gcols">
+        <div class="gpanel"><h3>By street</h3><div id="doorStreets"></div></div>
+        <div class="gpanel"><h3>Last 14 days <span id="doorRange" class="muted"></span></h3><div id="doorDays"></div></div>
+      </div>
+      <div class="gpanel"><h3>Houses <span id="doorCount" class="muted"></span></h3>
+        <input type="search" id="doorSearch" placeholder="Search a street or note" aria-label="Search houses">
+        <div id="doorList"></div></div>
     </div>
   </section>
 
@@ -330,7 +341,7 @@
 <script src="config.js?v=20261218"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="vendor/leaflet.js?v=1.9.4"></script>
-<script src="doors.js?v=2"></script>
+<script src="doors.js?v=3"></script>
 <script src="app.js?v=20270101c"></script>
 <script src="business.js?v=20261224"></script>
 <script src="siri.js?v=20261218"></script>

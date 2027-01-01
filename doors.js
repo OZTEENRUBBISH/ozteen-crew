@@ -7,7 +7,7 @@ const QKEY="oz-doors-pending";
 const NSW="https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Geocoded_Addressing_Theme/MapServer/1/query";
 const CREDIT='© <a href="https://www.spatial.nsw.gov.au" target="_blank" rel="noopener">State of New South Wales (Spatial Services)</a>';
 const HOUSE_ZOOM=18;
-const D={ rows:[], map:null, layer:null, me:null, ring:null, watch:null, follow:true, pos:null, sel:null, filter:null, missing:false, houses:[], got:null };
+const D={ rows:[], map:null, layer:null, me:null, ring:null, watch:null, follow:true, pos:null, sel:null, filter:null, missing:false, houses:[], got:null, view:"map" };
 const inside=(lat,lng)=>lat>=BOUNDS[0][0]&&lat<=BOUNDS[1][0]&&lng>=BOUNDS[0][1]&&lng<=BOUNDS[1][1];
 const uuid=()=>crypto.randomUUID?crypto.randomUUID():"10000000-1000-4000-8000-100000000000".replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
 const canEdit=r=>isOwner()||r.created_by===S.uid;
@@ -55,7 +55,7 @@ function draw(){
   D.rows.filter(r=>!D.filter||r.status===D.filter).forEach(r=>
     L.marker([r.lat,r.lng],{icon:icon(r), title:ST[r.status].label+(r.address?" · "+r.address:"")})
       .on("click",()=>open(r.id)).addTo(D.layer));
-  keys(); status(); drawHouses();
+  keys(); status(); drawHouses(); graph();
 }
 function keys(){
   const box=$("#doorKeys"); box.replaceChildren();
@@ -116,6 +116,63 @@ function drawHouses(){
       .on("click",()=>start(h.lat,h.lng,h.address)).addTo(D.houseLayer));
 }
 function hint(t){ const h=$("#doorHint"); h.textContent=t; h.hidden=!t; }
+
+/* ---- graph view: totals by street and by day, and every house in a list ---- */
+const streetOf=a=>String(a||"").replace(/,/g,"").replace(/^\s*[0-9][0-9A-Za-z\/-]*\s+/,"").trim()||"No address";
+const dayKey=d=>d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
+const dayText=d=>d.toLocaleDateString("en-AU",{day:"numeric",month:"short"});
+const count=rows=>({no:rows.filter(r=>r.status==="no").length, maybe:rows.filter(r=>r.status==="maybe").length, quote:rows.filter(r=>r.status==="quote").length});
+const spoken=c=>Object.entries(ST).filter(([k])=>c[k]).map(([k,s])=>c[k]+" "+s.label.toLowerCase()).join(", ")||"none";
+const segs=(c,dim)=>Object.keys(ST).filter(k=>c[k]).map(k=>{ const i=el("i",{class:"d-"+k,title:c[k]+" "+ST[k].label}); i.style[dim]=c[k]+" 1 0"; return i; });
+let allStreets=false;
+function graph(){
+  if(D.view!=="graph") return;
+  const shown=D.rows.filter(r=>!D.filter||r.status===D.filter);
+  const t=count(D.rows), total=D.rows.length;
+  $("#doorTotals").textContent = total ? total+" house"+(total===1?"":"s")+" knocked · "+Math.round(t.quote/total*100)+"% want a quote · "+Math.round(t.maybe/total*100)+"% to follow up" : "No houses logged yet. Add some on the map.";
+  // by street
+  const by=new Map(); shown.forEach(r=>{ const k=streetOf(r.address); (by.get(k)||by.set(k,[]).get(k)).push(r); });
+  const streets=[...by].sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0])), max=streets.length?streets[0][1].length:1;
+  const box=$("#doorStreets"); box.replaceChildren();
+  streets.slice(0,allStreets?streets.length:8).forEach(([name,rows])=>{
+    const c=count(rows);
+    const bar=el("div",{class:"gbar"}, segs(c,"flex")); bar.style.width=(rows.length/max*100)+"%";
+    box.append(el("button",{type:"button",class:"grow-row","aria-label":name+": "+spoken(c),onclick:()=>{ $("#doorSearch").value=name==="No address"?"":name; graph(); $("#doorList").scrollIntoView({behavior:"smooth",block:"nearest"}); }},
+      el("span",{class:"gname",text:name}), el("span",{class:"gnums"}, Object.keys(ST).filter(k=>c[k]).map(k=>el("span",{}, el("i",{class:"d-"+k}), String(c[k])))),
+      el("div",{class:"gtrack"}, bar)));
+  });
+  if(!streets.length) box.append(el("p",{class:"muted nm",text:"Nothing to show yet."}));
+  if(streets.length>8) box.append(el("button",{type:"button",class:"link",text:allStreets?"Show fewer streets":"Show all "+streets.length+" streets",onclick:()=>{ allStreets=!allStreets; graph(); }}));
+  // last 14 days
+  const days=[...Array(14)].map((_,i)=>addDays(today(),i-13));
+  const per=days.map(d=>shown.filter(r=>dayKey(new Date(r.created_at))===dayKey(d)));
+  const top=Math.max(1,...per.map(p=>p.length));
+  $("#doorDays").replaceChildren(...days.map((d,i)=>{
+    const c=count(per[i]), col=el("div",{class:"gstack"}, segs(c,"flex").reverse()); col.style.height=(per[i].length/top*100)+"%";
+    return el("div",{class:"gday",title:dayText(d)+": "+spoken(c),role:"img","aria-label":dayText(d)+": "+spoken(c)},
+      el("div",{class:"gplot"}, per[i].length?el("b",{text:per[i].length}):null, col), el("small",{text:d.getDate()}));
+  }));
+  $("#doorRange").textContent=dayText(days[0])+" – "+dayText(days[13]);
+  // every house
+  const q=$("#doorSearch").value.trim().toLowerCase();
+  const list=shown.filter(r=>!q||(r.address+" "+r.note+" "+streetOf(r.address)).toLowerCase().includes(q)).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
+  $("#doorCount").textContent=list.length+" house"+(list.length===1?"":"s");
+  $("#doorList").replaceChildren(...list.slice(0,300).map(r=>el("button",{type:"button",class:"house",onclick:()=>goTo(r)},
+    el("span",{class:"hmark d-"+r.status,text:ST[r.status].mark}),
+    el("span",{class:"hinfo"}, el("b",{text:r.address||"No address"}), el("small",{text:ST[r.status].label+" · "+dayText(new Date(r.created_at))+(S.profiles[r.created_by]?" · "+pname(r.created_by):"")}), r.note?el("em",{text:r.note}):null),
+    el("span",{class:"hgo",text:"›"}))));
+  if(list.length>300) $("#doorList").append(el("p",{class:"muted",text:"Showing the newest 300. Search to find older ones."}));
+}
+function setView(v){
+  D.view=v; close();
+  $$("#doorViews button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.dv===v?"true":"false"));
+  $("#doorMapPane").hidden=v!=="map"; $("#doorGraph").hidden=v!=="graph";
+  if(v==="map"){ watch(); D.map.invalidateSize(); loadHouses(); } else { stopWatch(); graph(); }
+}
+function goTo(r){
+  setView("map"); D.filter=null; D.follow=false; followBtn(); stopWatch();
+  D.map.setView([r.lat,r.lng],19,{animate:false}); open(r.id); watch();
+}
 
 /* ---- the card at the bottom ---- */
 function close(){ D.sel=null; D.draft=null; $("#doorCard").hidden=true; if(D.tmp){ D.tmp.remove(); D.tmp=null; } draw(); }
@@ -197,6 +254,8 @@ function build(){
     if(D.map.getZoom()<17){ D.follow=false; followBtn(); D.map.setView(e.latlng,18); toast("Zoomed in. Now tap the house."); return; }
     start(e.latlng.lat,e.latlng.lng);
   });
+  $$("#doorViews button").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.dv)));
+  $("#doorSearch").addEventListener("input",graph);
   D.map.on("dragstart",()=>{ D.follow=false; followBtn(); });
   $("#doorMe").addEventListener("click",()=>{ D.follow=true; followBtn(); if(D.pos) D.map.setView(D.pos,Math.max(D.map.getZoom(),18)); else { stopWatch(); watch(); toast("Finding you…"); } });
   $("#doorHere").addEventListener("click",()=>{ if(!D.pos){ watch(); toast("Location isn't ready. Tap the house on the map instead."); return; } const near=D.houses.map(h=>[metres(h.lat,h.lng,D.pos[0],D.pos[1]),h]).sort((a,b)=>a[0]-b[0])[0];
@@ -222,7 +281,7 @@ window.DOORS={
     if(v!=="doors"){ stopWatch(); return; }
     if(!S.started) return;
     if(!window.L){ toast("The map couldn't load. Check your signal."); return; }
-    build(); D.follow=true; followBtn(); watch();
+    build(); D.follow=D.view==="map"; followBtn(); if(D.view==="map") watch();
     setTimeout(loadHouses,80);
     setTimeout(()=>{ D.map.invalidateSize(); flush().then(load); },50);
   },
@@ -232,5 +291,5 @@ window.DOORS={
     if(!$("#v-doors").hidden) DOORS.onShow("doors"); else flush();
   }
 };
-document.addEventListener("visibilitychange",()=>{ if(!D.map) return; if(document.visibilityState!=="visible") stopWatch(); else if(!$("#v-doors").hidden){ watch(); flush().then(load); } });
+document.addEventListener("visibilitychange",()=>{ if(!D.map) return; if(document.visibilityState!=="visible") stopWatch(); else if(!$("#v-doors").hidden){ if(D.view==="map") watch(); flush().then(load); } });
 })();
