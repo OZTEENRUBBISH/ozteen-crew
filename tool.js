@@ -13,6 +13,7 @@ const ASK=[["size","How big is the job?",["Small (a few hours)","Medium (a day)"
   ["how_often","How often?",["One-off","Weekly","Fortnightly","Monthly"]],
   ["access","Access (tap all that apply)",["Easy from street","Side gate","Stairs","Steep","No truck parking","Dog on site"],true]];
 const CALLBACK=["This weekend","Next week","In a month","Mornings","Afternoons","Evenings","Text first"];
+const SEND_TO="0438 619 660";   // where finished quote PDFs get sent
 const STEPS=["House","Result","The job","Photos","Customer","Send"];
 const T={ f:null, step:0, home:true, sending:false, waiting:0, near:null, quotes:[] };
 
@@ -130,6 +131,30 @@ function markUp(i){
   document.body.append(box);
 }
 
+/* ---- the PDF ---- */
+// Two taps on purpose: the iPad only opens its share menu straight from a tap, so the PDF is made first.
+function pdfButton(row,getFiles,cls){
+  let file=null, busy=false;
+  const label=()=>file?"Send PDF to "+SEND_TO:"Make PDF";
+  const btn=el("button",{type:"button",class:cls,text:label(),onclick:async()=>{
+    if(busy) return;
+    if(!file){ await make(); return; }
+    try{ navigator.clipboard&&navigator.clipboard.writeText(SEND_TO.replace(/ /g,"")).catch(()=>{}); }catch(e){}
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      try{ await navigator.share({files:[file]}); }catch(e){ if(e.name!=="AbortError") save(); }
+    } else save();
+  }});
+  const save=()=>{ const a=el("a",{href:URL.createObjectURL(file),download:file.name}); document.body.append(a); a.click(); a.remove(); toast("PDF saved. Attach it to a message to "+SEND_TO); };
+  async function make(){
+    busy=true; btn.disabled=true; btn.textContent="Making the PDF…";
+    try{ const blob=await QUOTEPDF.build(row,await getFiles()); file=new File([blob],"OzTeen quote "+row.address.replace(/[^\p{L}\p{N} ]+/gu," ").replace(/ +/g," ").trim()+".pdf",{type:"application/pdf"}); }
+    catch(e){ toast("Couldn't make the PDF. Check the signal and try again."); }
+    busy=false; btn.disabled=false; btn.textContent=label();
+  }
+  btn.make=make; return btn;
+}
+const stored=q=>async()=>{ const out=[]; for(const path of q.photos){ const {data,error}=await sb.storage.from("door-photos").download(path); if(error) throw error; out.push({path,blob:data}); } return out; };
+
 /* ---- the screens ---- */
 // crypto.randomUUID only exists on a secure (https) page with a recent iPad, so don't rely on it
 const newId=()=>crypto.randomUUID?crypto.randomUUID():"10000000-1000-4000-8000-100000000000".replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
@@ -163,7 +188,7 @@ async function findHouses(){
   },()=>{ T.near=[]; if(T.step===0&&!T.home) render(); },{enableHighAccuracy:true,timeout:12000,maximumAge:5000});
 }
 function newHouse(prefill){
-  T.f={...blank(),...prefill}; T.near=null; T.here=null; dropDraft(); go(prefill&&prefill.address?1:0);
+  T.sent=null; T.f={...blank(),...prefill}; T.near=null; T.here=null; dropDraft(); go(prefill&&prefill.address?1:0);
   if(!(prefill&&prefill.address)) { findHouses(); render(); }
 }
 function pin(status){ const f=T.f; const at=f.lat!=null?[f.lat,f.lng]:T.here; if(at) DOORS.add({lat:at[0],lng:at[1],status,address:f.address.trim()}); }
@@ -178,10 +203,18 @@ async function submit(){
     details:{services:f.services, items:f.items, size:f.size, when:f.when, how_often:f.how_often, access:f.access, contact:f.contact, lat:f.lat, lng:f.lng}};
   const item={id:f.id, uid:S.uid, row, files};
   try{ await store("outbox","readwrite",s=>s.put(item)); }catch(e){ mem.set(f.id,item); }
-  pin("quote"); T.waiting++; finish("Thanks! Quote request saved."); send();
+  pin("quote"); T.waiting++; T.sent={row:{...row,created_at:new Date().toISOString()},files}; finish("Thanks! Quote request saved."); send();
 }
 function render(){
   const root=$("#tool"); if(!root) return;
+  if(T.sent){
+    const b=pdfButton(T.sent.row,async()=>T.sent.files,"btn tbig");
+    root.replaceChildren(el("div",{class:"thome"},
+      el("h2",{text:"Quote saved"}), el("p",{class:"muted",text:T.sent.row.name+" · "+T.sent.row.address}),
+      b, el("p",{class:"muted",text:"In the menu that opens, pick Messages and paste the number "+SEND_TO+" into To (it's copied for you)."}),
+      el("button",{type:"button",class:"btn ghost tbig",text:"Done, next house",onclick:()=>{ T.sent=null; render(); window.scrollTo({top:0}); }})));
+    b.make(); return;
+  }
   if(T.home||!T.f){
     const today_=new Date().toDateString(), mine=DOORS.rows().filter(r=>r.created_by===S.uid&&new Date(r.created_at).toDateString()===today_);
     root.replaceChildren(
@@ -280,6 +313,7 @@ function list(){
       el("p",{class:"nm",text:[(d.items||[]).join(", "),d.size,d.when,d.how_often,(d.access||[]).join(", ")].filter(Boolean).join(" · ")}),
       el("p",{class:"nm",text:[q.phone,q.email,"Prefers "+(d.contact||"text").toLowerCase()].filter(Boolean).join(" · ")}), pics,
       el("div",{class:"tacts"},
+        pdfButton(q,stored(q),"btn ghost small"),
         q.phone?el("a",{class:"btn ghost small",href:"tel:"+q.phone.replace(/[^\d+]/g,""),text:"Call"}):null,
         q.phone?el("a",{class:"btn ghost small",href:"sms:"+q.phone.replace(/[^\d+]/g,""),text:"Text"}):null,
         el("button",{type:"button",class:"btn small",text:q.done?"Reopen":"Mark done",onclick:async()=>{ const {error}=await sb.from("door_quotes").update({done:!q.done}).eq("id",q.id); if(error) return toast("Couldn't save."); q.done=!q.done; list(); }})));
