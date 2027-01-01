@@ -14,6 +14,7 @@ const ASK=[["size","How big is the job?",["Small (a few hours)","Medium (a day)"
   ["access","Access (tap all that apply)",["Easy from street","Side gate","Stairs","Steep","No truck parking","Dog on site"],true]];
 const CALLBACK=["This weekend","Next week","In a month","Mornings","Afternoons","Evenings","Text first"];
 const SEND_TO="0438 619 660";   // where finished quote PDFs get sent
+const EMAIL_URL="https://script.google.com/macros/s/AKfycbydafRFOq5mNZrkt9xaaVzH7FnXNTbNBplvqsFaYDfox0t9i6iGZdf5v-VdovBJnxLE/exec";   // email-quotes.gs: emails the PDF automatically
 const STEPS=["House","Result","The job","Photos","Customer","Send"];
 const T={ f:null, step:0, home:true, sending:false, waiting:0, near:null, quotes:[] };
 
@@ -87,12 +88,25 @@ async function send(){
       if(!ok) break;
       const {error}=await sb.from("door_quotes").insert(item.row);
       if(error && !/duplicate key/i.test(error.message)) break;
+      if(!(await email(item))) break;
       mem.delete(item.id); await store("outbox","readwrite",s=>s.delete(item.id)).catch(()=>{});
     }
   }finally{
     T.sending=false; T.waiting=(await outbox()).filter(i=>i.uid===S.uid).length;
     if(T.home && !$("#v-tool").hidden) render();
   }
+}
+
+async function email(item){   // stays in the outbox and tries again until the email has gone
+  if(!EMAIL_URL) return true;
+  try{
+    const pdf=await QUOTEPDF.build(item.row,item.files);
+    const b64=await new Promise((ok,no)=>{ const r=new FileReader(); r.onload=()=>ok(r.result.split(",")[1]); r.onerror=no; r.readAsDataURL(pdf); });
+    const {data}=await sb.auth.getSession();
+    // sent as plain text so the browser doesn't need a pre-check that Google's scripts can't answer
+    const res=await fetch(EMAIL_URL,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({id:item.id,token:data.session.access_token,pdf:b64})});
+    return (await res.json()).ok===true;
+  }catch(e){ return false; }
 }
 
 /* ---- drawing with the pen ---- */
@@ -329,7 +343,7 @@ window.TOOL={
     $("#kToolBtn").addEventListener("click",()=>show("tool"));
     $("#kMapBtn").addEventListener("click",()=>show("doors"));
     $("#kUnlock").addEventListener("click",unlock);
-    window.addEventListener("online",send);
+    window.addEventListener("online",send); setInterval(()=>{ if(T.waiting) send(); },60000);
     try{ const d=await store("draft","readonly",s=>s.get("now")); if(d&&d.uid===S.uid&&d.f){ T.f=d.f; T.step=d.step; T.home=false; } }catch(e){}
     apply(); if(!$("#v-tool").hidden) render(); send(); loadQuotes();
   }
