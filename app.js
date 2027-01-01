@@ -499,8 +499,8 @@ function renderWeeks(){
         el("button",{type:"button",text:"All free",onclick:()=>{ for(let i=0;i<7;i++){const k=key(addDays(ws,i)); if(k>=tk) setDay(k,"all");} renderWeeks(); }})));
     for(let i=0;i<7;i++){
       const d=addDays(ws,i), k=key(d), cur=S.myDays[k];
-      card.append(el("div",{class:"drow"+(k<tk?" past":"")},
-        el("span",{class:"dl"}, DOW[d.getDay()], el("small",{text:d.getDate()+" "+MONTHS[d.getMonth()].slice(0,3)})),
+      card.append(el("div",{class:"drow s-"+(cur||"none")+(k<tk?" past":"")+(k===tk?" now":"")+(d.getDay()===0||d.getDay()===6?" wkend":"")},
+        el("span",{class:"dl"}, k===tk?"Today":DOW[d.getDay()], el("small",{text:d.getDate()+" "+MONTHS[d.getMonth()].slice(0,3)})),
         el("div",{class:"seg",role:"group","aria-label":"Availability "+nice(k)},
           ["off","am","pm","all"].map(v=>el("button",{type:"button",class:"v-"+v,"aria-pressed":cur===v?"true":"false",disabled:k<tk,text:AV[v],
             onclick:()=>{ setDay(k, S.myDays[k]===v?null:v); renderWeeks(); }})))));
@@ -534,12 +534,14 @@ function renderTeam(){
   const box=$("#teamGrid"); box.replaceChildren();
   if(!ids.length){ box.append(el("div",{class:"empty",text:"No crew accounts yet."})); return; }
   const days=[...Array(14)].map((_,i)=>addDays(s,i));
-  const wk=d=>d.getDay()===0||d.getDay()===6?"wkend":"";
-  box.append(el("table",{},
+  const tk=key(today());
+  const wk=d=>[d.getDay()===0||d.getDay()===6?"wkend":"", d.getDay()===1?"mon":"", key(d)===tk?"now":""].join(" ").trim();
+  const cell=v=>el("span",{class:"slot s-"+(v||"none"), title:v?AV[v]:"Not set", text:v?AV[v]:"–"});
+  box.append(el("table",{class:"team"},
     el("thead",{},el("tr",{}, el("th",{text:"Crew"}), days.map(d=>el("th",{class:wk(d)}, DOW[d.getDay()], el("small",{text:d.getDate()+"/"+(d.getMonth()+1)}))))),
     el("tbody",{},
-      ids.map(id=>el("tr",{}, el("td",{},personChip(id)), days.map(d=>el("td",{class:wk(d)},tagFor(availOn(id,key(d))))))),
-      el("tr",{class:"cnt"}, el("td",{text:"Available"}), days.map(d=>el("td",{class:wk(d),text:ids.filter(id=>isFree(id,key(d))).length}))),
+      ids.map(id=>el("tr",{}, el("td",{},personChip(id)), days.map(d=>el("td",{class:wk(d)},cell(availOn(id,key(d))))))),
+      el("tr",{class:"cnt"}, el("td",{text:"Available"}), days.map(d=>{ const n=ids.filter(id=>isFree(id,key(d))).length; return el("td",{class:wk(d)}, el("span",{class:"num"+(n?" has":""),text:n})); })),
       el("tr",{class:"cnt"}, el("td",{text:"Jobs booked"}), days.map(d=>el("td",{class:wk(d),text:jobsOn(key(d)).length||"–"}))))));
   const notes=$("#teamNotes"); notes.replaceChildren();
   ids.filter(id=>S.profiles[id].availability_note).forEach(id=>notes.append(el("div",{class:"job",style:"--c:var(--navy)"}, el("span",{class:"t",text:pname(id)}), el("span",{class:"meta",text:S.profiles[id].availability_note}))));

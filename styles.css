@@ -672,3 +672,40 @@ table th{color:var(--muted)}
 .rsrc{display:inline-block;margin-left:8px;border:1px solid var(--line2);color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.04em;border-radius:6px;padding:1px 5px;vertical-align:middle}
 .rimport{background:var(--surface);border:1px solid var(--line);border-left:4px solid #c9a050;border-radius:var(--r);padding:14px 16px;margin-bottom:14px;display:grid;gap:8px}
 .rimport p{margin:0}
+
+/* ---------- Availability: clearer colours (team grid and my weeks) ---------- */
+.avkey{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:10px;font-size:13px;font-weight:600}
+.avkey span{display:inline-flex;align-items:center;gap:6px}
+.avkey span::before{content:"";width:14px;height:14px;border-radius:4px}
+.avkey .k-all::before{background:var(--green)}
+.avkey .k-am::before{background:var(--amber)}
+.avkey .k-off::before{background:#6B3430}
+.avkey .k-none::before{border:1px dashed var(--muted)}
+table.team th,table.team td{padding:5px 3px}
+table.team th{color:var(--ink);font-size:12px}
+table.team th small{font-size:11px;color:var(--muted)}
+table.team td:first-child,table.team th:first-child{padding-left:12px;min-width:132px;z-index:1}
+table.team .mon:not(:first-child){border-left:2px solid var(--line2)}
+table.team .wkend{background:#1B1B21}
+table.team th.now{background:var(--ink);color:var(--bg);border-radius:8px 8px 0 0}
+table.team th.now small{color:var(--bg)}
+table.team td.now{background:#26262E}
+.slot{display:flex;align-items:center;justify-content:center;height:40px;min-width:46px;border-radius:8px;font-size:12px;font-weight:800;white-space:nowrap}
+.slot.s-all{background:var(--green);color:var(--green-ink)}
+.slot.s-am,.slot.s-pm{background:var(--amber);color:#1a1205}
+.slot.s-off{background:#3A1F1D;color:#F2A49D}
+.slot.s-none{border:1px dashed var(--line2);color:var(--faint)}
+table.team .num{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;font-size:14px;font-weight:800;color:var(--faint)}
+table.team .num.has{background:var(--green-soft);color:var(--green);border:1px solid var(--green)}
+
+.week .drow{gap:10px;padding:6px 8px;margin-top:4px;border:0;border-left:5px solid var(--line2);border-radius:8px;background:var(--bg)}
+.week .drow.wkend{background:#1B1B21}
+.week .drow.now{outline:2px solid var(--ink);outline-offset:-1px}
+.week .drow.s-all{border-left-color:var(--green)}
+.week .drow.s-am,.week .drow.s-pm{border-left-color:var(--amber)}
+.week .drow.s-off{border-left-color:var(--danger)}
+.week .drow .dl{min-width:56px;color:var(--ink)}
+.week .seg{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr 1.3fr;border-color:var(--line2)}
+.week .seg button{min-height:40px;padding:6px 2px;font-size:13px;color:var(--ink);white-space:nowrap}
+.week .seg button[aria-pressed="true"].v-off{background:var(--danger);color:#200807}
+@media (max-width:560px){table.team td:first-child,table.team th:first-child{min-width:0;max-width:92px;padding-left:8px;font-size:12px}table.team .pp .av{display:none}.slot{min-width:42px;font-size:11px}}
