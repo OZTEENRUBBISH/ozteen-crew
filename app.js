@@ -170,7 +170,7 @@ async function loadAll(){
 let reloadT=null;
 function scheduleReload(){ clearTimeout(reloadT); reloadT=setTimeout(async()=>{ await loadAll(); renderAll(); refreshBell(); },400); }
 const OWNER_TABS = ["admin","clients","accounts","quotes"];
-const LABELS = {home:"Home",jobs:"Calendar",up:"Jobs",doors:"Door to Door",maint:"Maintenance",notes:"Notes",avail:"My availability",team:"Team availability",clients:"Clients & leads",accounts:"Accounts",quotes:"Quotes",admin:"People & access",raffle:"2027 Maintenance Raffle",siri:"Siri"};
+const LABELS = {home:"Home",jobs:"Calendar",up:"Jobs",doors:"Door to Door",tool:"Door Tool",maint:"Maintenance",notes:"Notes",avail:"My availability",team:"Team availability",clients:"Clients & leads",accounts:"Accounts",quotes:"Quotes",admin:"People & access",raffle:"2027 Maintenance Raffle",siri:"Siri"};
 
 async function startApp(){
   if(S.started) return; S.started=true;
@@ -188,6 +188,7 @@ async function startApp(){
   if(window.MAINT) await MAINT.start();
   if(window.SIRI) SIRI.start();
   if(window.DOORS) await DOORS.start();
+  if(window.TOOL) await TOOL.start();
   if(window.PUSH) PUSH.start();
   $("#meBtn").textContent=initials(S.uid);
   renderAll(); refreshBell();
@@ -224,6 +225,7 @@ const isFree = (id,k) => ["all","am","pm"].includes(availOn(id,k));
 $$(".navbtn[data-v]").forEach(b=>b.addEventListener("click",()=>{ closeSheet(); show(b.dataset.v); window.scrollTo({top:0}); }));
 function show(v){
   if(!$("#v-"+v)) v="home";
+  if(window.TOOL && TOOL.locked() && v!=="tool" && v!=="doors") v="tool";   // iPad locked to Door Tool
   $$(".navbtn[data-v]").forEach(b=>{ if(b.dataset.v===v) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
   const inBar=["home","jobs","up","doors","maint"].includes(v);
   $("#moreBtn") && ($("#moreBtn").toggleAttribute("aria-current", !inBar));
@@ -236,6 +238,7 @@ function show(v){
   if(window.MAINT && MAINT.onShow) MAINT.onShow(v);
   if(window.RAFFLE && RAFFLE.onShow) RAFFLE.onShow(v);
   if(window.DOORS) DOORS.onShow(v);
+  if(window.TOOL) TOOL.onShow(v);
 }
 
 /* ---------------- sheets: More, New, Me, Reminders ---------------- */
@@ -253,6 +256,7 @@ const sheetItem = (label, sub, onclick, iconV) => el("button",{type:"button",cla
 $("#moreBtn").addEventListener("click",()=>{
   const go=v=>()=>{ show(v); window.scrollTo({top:0}); };
   openSheet("More", [
+    sheetItem("Door Tool","Quotes at the door, can lock the iPad",go("tool"),"tool"),
     sheetItem("Notes","Things to remember next time",go("notes"),"notes"),
     sheetItem("My availability","When you can work",go("avail"),"avail"),
     sheetItem("Team availability","Who's free",go("team"),"team"),

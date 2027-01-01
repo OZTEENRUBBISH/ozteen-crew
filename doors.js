@@ -212,6 +212,7 @@ function open(id){
   let armed=false;
   card(head("Saved: "+ST[r.status].label),
     choices(r.status,k=>{ save(r,{status:k}); open(id); }), addr, note, meta,
+    window.TOOL&&r.status!=="no"?el("button",{type:"button",class:"btn ghost",text:"Fill in a quote",onclick:()=>{ close(); TOOL.quoteFor(r); }}):null,
     el("div",{class:"dacts"},
       el("button",{type:"button",class:"btn danger small",text:"Remove pin",onclick:e=>{ if(!armed){ armed=true; e.target.textContent="Tap again to remove"; return; }
         D.rows=D.rows.filter(x=>x.id!==id); enqueue(id,{del:true}); close(); }}),
@@ -277,6 +278,16 @@ function watch(){
 function stopWatch(){ if(D.watch!==null){ navigator.geolocation.clearWatch(D.watch); D.watch=null; } }
 
 window.DOORS={
+  rows:()=>D.rows,
+  add(p){ if(!inside(p.lat,p.lng)) return; const now=new Date().toISOString(), r={id:uuid(),lat:p.lat,lng:p.lng,status:p.status,address:p.address||"",note:p.note||"",created_by:S.uid,created_at:now,updated_at:now};
+    D.rows.push(r); enqueue(r.id,{add:true,row:r}); draw(); },
+  async near(lat,lng){   // the closest houses to where you're standing
+    if(!inside(lat,lng)) return [];
+    const d=0.0009, q=new URLSearchParams({f:"geojson",where:"1=1",geometry:[lng-d,lat-d,lng+d,lat+d].join(","),geometryType:"esriGeometryEnvelope",inSR:"4326",outSR:"4326",spatialRel:"esriSpatialRelIntersects",outFields:"address,housenumber"});
+    const j=await (await fetch(NSW+"?"+q)).json();
+    return toHouses(j.features||[]).sort((a,b)=>metres(a.lat,a.lng,lat,lng)-metres(b.lat,b.lng,lat,lng)).slice(0,8);
+  },
+  load,
   onShow(v){
     if(v!=="doors"){ stopWatch(); return; }
     if(!S.started) return;
@@ -286,6 +297,7 @@ window.DOORS={
     setTimeout(()=>{ D.map.invalidateSize(); flush().then(load); },50);
   },
   async start(){
+    load();
     window.addEventListener("online",()=>flush());
     sb.channel("doors").on("postgres_changes",{event:"*",schema:"public",table:"doors"},()=>{ if(D.map&&!$("#v-doors").hidden) load(); }).subscribe();
     if(!$("#v-doors").hidden) DOORS.onShow("doors"); else flush();
