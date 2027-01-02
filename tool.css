@@ -50,3 +50,26 @@ body.kiosk .wrap{padding-bottom:40px}
 .req summary{cursor:pointer;display:flex;flex-direction:column;gap:2px;min-height:44px}
 .req summary small{color:var(--muted)}
 .req.done{opacity:.55}
+
+/* Photos: before and after gallery, available even when locked */
+#photosBtn{min-height:44px;margin-left:auto}
+.doorwrap{isolation:isolate}
+.photos{position:fixed;inset:0;z-index:1500;background:var(--bg);display:flex;flex-direction:column;gap:12px;padding:16px;padding-top:calc(16px + env(safe-area-inset-top,0px))}
+.phead{display:flex;justify-content:space-between;align-items:center}
+.phead .btn{min-height:48px;min-width:110px}
+.ptabs{flex-shrink:0}
+.pgrid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px;align-content:start;-webkit-overflow-scrolling:touch}
+.pcard{display:flex;flex-direction:column;gap:8px;padding:8px;border:1px solid var(--line2);border-radius:16px;background:var(--surface);color:var(--ink);text-align:left;font-size:16px}
+.ptwo{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ptwo figure{margin:0;position:relative}
+.ptwo img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;background:var(--raised)}
+.ptwo figcaption{position:absolute;left:6px;top:6px;padding:3px 9px;border-radius:8px;background:rgba(0,0,0,.75);color:#fff;font-size:12px;font-weight:800;text-transform:uppercase}
+.ptwo figcaption.after{background:var(--green);color:var(--green-ink)}
+.pzoom{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;gap:12px;padding:16px;padding-top:calc(16px + env(safe-area-inset-top,0px))}
+.pzoom>.btn{align-self:flex-start;min-height:48px}
+.pzoom .pcard{flex:1;min-height:0;border:0;background:none;padding:0;text-align:center;font-size:19px}
+.pzoom .ptwo{flex:1;min-height:0}
+.pzoom figure{min-height:0;height:100%}
+.pzoom img{height:100%;aspect-ratio:auto;object-fit:contain;background:none}
+@media (orientation:portrait){.pzoom .ptwo{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
+@media (max-width:480px){.topbar .brand span{display:none}}
